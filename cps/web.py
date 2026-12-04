@@ -37,6 +37,7 @@ from sqlalchemy.exc import IntegrityError, InvalidRequestError, OperationalError
 from sqlalchemy.sql.expression import text, func, false, not_, and_, or_
 from sqlalchemy.orm.attributes import flag_modified
 from sqlalchemy.sql.functions import coalesce
+from sqlalchemy import cast, Float
 
 from werkzeug.datastructures import Headers
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -94,10 +95,16 @@ except ImportError:
     sort = sorted  # Just use regular sort then, may cause issues with badly named pages in cbz/cbr files
 
 
+# Hosts used by Google Analytics (gtag.js) for loading the script and sending hits
+GOOGLE_ANALYTICS_HOSTS = ["https://www.googletagmanager.com", "https://*.google-analytics.com",
+                          "https://*.analytics.google.com", "https://*.googletagmanager.com"]
+
+
 @app.after_request
 def add_security_headers(resp):
     default_src = ([host.strip() for host in config.config_trustedhosts.split(',') if host] +
-                   ["'self'", "'unsafe-inline'", "'unsafe-eval'", "blob:", "https://cdnjs.cloudflare.com", "https://cdn.jsdelivr.net"])
+                   ["'self'", "'unsafe-inline'", "'unsafe-eval'", "blob:", "https://cdnjs.cloudflare.com", "https://cdn.jsdelivr.net"] +
+                   GOOGLE_ANALYTICS_HOSTS)
     csp = "default-src " + ' '.join(default_src)
     # Blob usage is allowed for book reading endpoints
     if (request.endpoint == "web.read_book" or request.endpoint == "web.read_book_pdf"):
@@ -108,7 +115,7 @@ def add_security_headers(resp):
     csp += "; img-src 'self'"
     if request.path.startswith("/author/") and config.config_use_goodreads:
         csp += " images.gr-assets.com i.gr-assets.com s.gr-assets.com"
-    csp += " data:"
+    csp += " data: " + ' '.join(GOOGLE_ANALYTICS_HOSTS)
     if request.endpoint == "edit-book.show_edit_book":
         csp += " *"
     if request.endpoint == "web.read_book" or request.endpoint == "web.read_book_pdf":
@@ -1234,11 +1241,13 @@ def series_list():
                                          page="series",
                                          data="series", order=order_no)
         else:
+            # series_index is stored as text, cast it so numeric comparison works on PostgreSQL
+            series_index_num = cast(func.coalesce(func.nullif(db.Books.series_index, ''), '0'), Float)
             entries = (calibre_db.session.query(db.Books, func.count('books_series_link').label('count'),
-                                                func.max(db.Books.series_index), db.Books.id)
+                                                func.max(series_index_num), db.Books.id)
                        .join(db.books_series_link).join(db.Series).filter(calibre_db.common_filters())
                        .group_by(db.Series.id, db.Books.id)
-                       .having(or_(func.max(db.Books.series_index) > 0))
+                       .having(func.max(series_index_num) > 0)
                        .order_by(order)
                        .all())
             return render_title_template('grid.html', entries=entries, folder='web.books_list', charlist=char_list,
@@ -1975,7 +1984,7 @@ def read_book(book_id, book_format):
                 if len(book.series):
                     title = title + " - " + book.series[0].name
                     if book.series_index:
-                        title = title + " #" + '{0:.2f}'.format(book.series_index).rstrip('0').rstrip('.')
+                        title = title + " #" + '{0:.2f}'.format(float(book.series_index)).rstrip('0').rstrip('.')
                 log.debug("Start comic reader for %d", book_id)
                 return render_title_template('readcbr.html', comicfile=all_name, title=title,
                                              extension=fileExt, bookmark=bookmark)

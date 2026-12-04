@@ -117,12 +117,10 @@
 <link href="{{ url_for('static', filename='css/libs/bootstrap-select.min.css') }}" rel="stylesheet" >
 {% endblock %}
 {% block body %}
-<h2 class="{{page}}">{{_(title)}}</h2>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <div class="col-xs-12 col-sm-12">
-        <div class="row">
-          <div class="btn btn-default disabled" id="user_delete_selection" aria-disabled="true">{{_('Remove Selections')}}</div>
-        </div>
+    <div id="adm-user-toolbar" class="adm-user-toolbar">
+      <div class="btn btn-danger disabled" id="user_delete_selection" aria-disabled="true"><i class="fas fa-trash-can"></i> {{_('Remove Selections')}}</div>
+      <a class="btn btn-primary" href="{{ url_for('admin.new_user') }}"><i class="fas fa-plus"></i> {{_('Add New User')}}</a>
     </div>
     <table id="user-table" class="table table-no-bordered table-striped"
            data-url="{{url_for('admin.list_users')}}"  data-locale="{{ current_user.locale }}">
@@ -171,7 +169,7 @@
       </thead>
     </table>
     <div class="errorlink">
-      <div class="btn btn-default" data-back="{{ url_for('admin.admin') }}" id="back">{{_('Back')}}</div>
+      <div class="btn btn-default" data-back="{{ url_for('admin.admin') }}" id="back" role="button" tabindex="0"><i class="fas fa-arrow-left"></i> {{_('Back')}}</div>
     </div>
 {% endblock %}
 {% block modal %}

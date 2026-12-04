@@ -1,7 +1,8 @@
 {% from 'modal_dialogs.html' import restrict_modal, delete_book, filechooser_modal, delete_confirm_modal,
 change_confirm_modal %}
-{% from 'modal_dialogs.html' import restrict_modal, delete_book, filechooser_modal, delete_confirm_modal,
-change_confirm_modal %}
+{# Admin pages (admin + aws_s3 blueprints) render inside the admin shell; every other page is unchanged #}
+{% set is_admin_shell = current_user.is_authenticated and current_user.role_admin()
+   and request.blueprint in ['admin', 'aws_s3'] %}
 {% import 'image.html' as image %}
 <!DOCTYPE html>
 <html lang="{{ current_user.locale }}">
@@ -25,11 +26,15 @@ change_confirm_modal %}
   <link href="{{ url_for('static', filename='css/libs/bootstrap.min.css') }}" rel="stylesheet" media="screen">
   {% block header %}{% endblock %}
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet" media="screen">
+  {% if not is_admin_shell %}
   <link href="{{ url_for('static', filename='css/update_style.css') }}" rel="stylesheet" media="screen">
+  {% endif %}
   <link href="{{ url_for('static', filename='css/upload.css') }}" rel="stylesheet" media="screen">
+  {% if not is_admin_shell %}
   <link href="{{ url_for('static', filename='css/book-carousel.css') }}" rel="stylesheet" media="screen">
   <link href="{{ url_for('static', filename='css/loaders.css') }}" rel="stylesheet" media="screen">
-  {% if g.current_theme == 1 %}
+  {% endif %}
+  {% if g.current_theme == 1 and not is_admin_shell %}
   <link href="{{ url_for('static', filename='css/caliBlur.css') }}" rel="stylesheet" media="screen">
   <link href="{{ url_for('static', filename='css/caliBlur_override.css') }}" rel="stylesheet" media="screen">
   {% endif %}
@@ -40,6 +45,17 @@ change_confirm_modal %}
     rel="stylesheet">
   <link href="{{ url_for('static', filename='newStyles/css/flashmessage.css') }}" rel="stylesheet" media="screen">
   <link href="{{ url_for('static', filename='css/share_modal.css') }}" rel="stylesheet" media="screen">
+  {% if is_admin_shell %}
+  <link href="{{ url_for('static', filename='css/admin.css') }}" rel="stylesheet" media="screen">
+  <script>
+    /* Apply admin theme before first paint to avoid a flash */
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem('getmyebook-admin-theme'); } catch (e) {}
+      document.documentElement.setAttribute('data-admin-theme', t === 'dark' ? 'dark' : 'light');
+    })();
+  </script>
+  {% endif %}
   <script>
     /* Immediate theme application to prevent flash */
     (function () {
@@ -58,7 +74,7 @@ change_confirm_modal %}
   </script>
 </head>
 
-<body class="{{ page }} {{ bodyClass }}{% if g.current_theme == 1 %} blur{% endif %}" data-text="{{_('Home')}}"
+<body class="{{ page }} {{ bodyClass }}{% if g.current_theme == 1 and not is_admin_shell %} blur{% endif %}{% if is_admin_shell %} adm-body{% endif %}" data-text="{{_('Home')}}"
   data-textback="{{_('Back')}}">
   <!-- Static navbar -->
   <!-- Static navbar -->
@@ -97,6 +113,12 @@ change_confirm_modal %}
       }
     }
   </script>
+  {% if is_admin_shell %}
+  <div class="adm-app">
+    {% include 'admin_sidebar.html' %}
+    <div class="adm-main">
+      {% include 'admin_topbar.html' %}
+  {% else %}
   <div class="app-container initial-hidden">
     <!-- New Header Structure -->
     <div class="new-header-wrapper">
@@ -232,8 +254,9 @@ change_confirm_modal %}
       </div>
     </div>
     <div class="main-container">
+  {% endif %}
       {% include 'flashmanager.html' %}
-      <div class="right-side-container">
+      {% if not is_admin_shell %}<div class="right-side-container">{% endif %}
         {% block body %}{% endblock %}
         {% if pagination and (pagination.has_next or pagination.has_prev) %}
         <nav aria-label="Page navigation example" class="d-flex justify-content-center mt-4 mb-5">
@@ -268,6 +291,11 @@ change_confirm_modal %}
           </ul>
         </nav>
         {% endif %}
+  {% if is_admin_shell %}
+      </main>
+    </div>
+  </div>
+  {% else %}
       </div>
     </div>
   </div>
@@ -337,9 +365,10 @@ change_confirm_modal %}
       </div>
     </div>
   </div>
+  {% endif %}
 
   {% block flash %}{% endblock %}
-  {% if g.current_theme == 1 %}
+  {% if g.current_theme == 1 and not is_admin_shell %}
   <div id="loader" hidden="true">
     <center>
       <h3>{{_('Uploading...')}}</h3>
@@ -371,7 +400,24 @@ change_confirm_modal %}
   <script src="{{ url_for('static', filename='js/uploadprogress.js') }}"> </script>
   <script src="{{ url_for('static', filename='js/main.js') }}"></script>
   <script src="{{ url_for('static', filename='js/book-carousel.js') }}"></script>
-  {% if g.current_theme == 1 %}
+  {% if is_admin_shell %}
+  <script>
+    window.ADMIN_UI_STRINGS = {
+      confirmTitle: "{{ _('Are you sure?') }}",
+      cancel: "{{ _('Cancel') }}",
+      ok: "{{ _('OK') }}",
+      delete: "{{ _('Delete') }}",
+      active: "{{ _('Active') }}",
+      filesInS3: "{{ _('files in S3') }}",
+      local: "{{ _('Local') }}",
+      s3Off: "{{ _('S3 off') }}",
+      localFolder: "{{ _('Library folder') }}",
+      unavailable: "{{ _('Status unavailable') }}"
+    };
+  </script>
+  <script src="{{ url_for('static', filename='js/admin.js') }}"></script>
+  {% endif %}
+  {% if g.current_theme == 1 and not is_admin_shell %}
   <script src="{{ url_for('static', filename='js/libs/jquery.visible.min.js') }}"></script>
   <script src="{{ url_for('static', filename='js/libs/compromise.min.js') }}"></script>
   <script src="{{ url_for('static', filename='js/libs/readmore.min.js') }}"></script>
@@ -379,7 +425,7 @@ change_confirm_modal %}
   {% endif %}
   <script>
     function setLocale() {
-      var checkBox = document.getElementById("locale");
+      var checkBox = document.getElementById("adm-locale") || document.getElementById("locale");
       var text = document.getElementById("text");
       if (checkBox.checked == true) {
         document.cookie = 'get_my_ebook_locale=ta;path=/';
@@ -389,7 +435,7 @@ change_confirm_modal %}
         window.location.reload();
       }
     }
-    var checkBox = document.getElementById("locale");
+    var checkBox = document.getElementById("adm-locale") || document.getElementById("locale");
     if ((document.cookie == '') || (document.cookie == 'get_my_ebook_locale=en')) {
       checkBox.checked = false
     } else {
@@ -427,6 +473,7 @@ change_confirm_modal %}
       const wrapper = document.getElementById('navScrollWrapper');
       const menu = document.getElementById('mainMenu');
       const headerRow = document.querySelector('.header-row-2');
+      if (!wrapper || !menu || !headerRow) { return; }
 
       if (menu.scrollWidth > wrapper.clientWidth) {
         headerRow.classList.add('has-overflow');
@@ -545,6 +592,7 @@ change_confirm_modal %}
         !link.getAttribute('data-dismiss') &&
         !link.href.includes('#') &&
         link.target !== '_blank' &&
+        !link.hasAttribute('download') &&
         !link.getAttribute('onclick')) {
 
         // Check if it's a real navigation link

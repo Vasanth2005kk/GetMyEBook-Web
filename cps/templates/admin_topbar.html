@@ -1,0 +1,97 @@
+{# Admin shell — top bar + opening <main> and page header. Included by layout.html for admin pages only; layout closes <main>. #}
+{% set ep = request.endpoint or '' %}
+{% set adm_meta = {
+  'admin.admin': (_('Overview'), _('Dashboard'), _('Monitor your library, manage users and keep GetMyEbook running smoothly.'), 'fas fa-gauge-high'),
+  'admin.edit_user_table': (_('Users'), _('Manage Users'), _('Edit usernames, roles, permissions and visibility settings inline.'), 'fas fa-users'),
+  'admin.new_user': (_('Users'), _('Add New User'), _('Create an account and choose what this user is allowed to do.'), 'fas fa-user-plus'),
+  'admin.edit_user': (_('Users'), _('Edit User'), _('Update profile details, permissions and visibility for this account.'), 'fas fa-user-pen'),
+  'admin.db_configuration': (_('Library'), _('Library Database'), _('Point GetMyEbook at your Calibre library and choose where book files are stored.'), 'fas fa-database'),
+  'admin.configuration': (_('Settings'), _('Basic Configuration'), _('Server, logging, feature, security and external binary settings.'), 'fas fa-sliders'),
+  'admin.view_configuration': (_('Settings'), _('UI Configuration'), _('Control what visitors see and the default permissions for new users.'), 'fas fa-palette'),
+  'admin.update_view_configuration': (_('Settings'), _('UI Configuration'), _('Control what visitors see and the default permissions for new users.'), 'fas fa-palette'),
+  'admin.edit_mailsettings': (_('Settings'), _('Email Server'), _('Configure outgoing email for eReader delivery, password resets and notifications.'), 'fas fa-envelope'),
+  'admin.update_mailsettings': (_('Settings'), _('Email Server'), _('Configure outgoing email for eReader delivery, password resets and notifications.'), 'fas fa-envelope'),
+  'admin.edit_scheduledtasks': (_('Settings'), _('Scheduled Tasks'), _('Choose when background maintenance runs and what it does.'), 'fas fa-clock'),
+  'admin.update_scheduledtasks': (_('Settings'), _('Scheduled Tasks'), _('Choose when background maintenance runs and what it does.'), 'fas fa-clock'),
+  'admin.view_logfile': (_('System'), _('Logs'), _('Inspect and download the application and access logs.'), 'fas fa-file-lines'),
+  'admin.forum_panel': (_('Community'), _('Forum Management'), _('Review, edit and remove discussion forum threads.'), 'fas fa-comments'),
+  'admin.comments_panel': (_('Community'), _('Comments'), _('Moderate reader comments across every book.'), 'fas fa-comment-dots'),
+  'aws_s3.aws_s3_page': (_('Storage'), _('AWS S3 Storage'), _('Connect an Amazon S3 bucket and choose where new uploads are stored.'), 'fab fa-aws'),
+  'aws_s3.list_files': (_('Storage'), _('AWS S3 Storage'), _('Connect an Amazon S3 bucket and choose where new uploads are stored.'), 'fab fa-aws'),
+} %}
+{% set m = adm_meta.get(ep, (_('Admin'), title or _('Admin'), '', 'fas fa-gear')) %}
+
+<header class="adm-topbar">
+  <button type="button" class="adm-icon-btn" id="adm-sidebar-toggle" aria-label="{{ _('Toggle navigation') }}"
+    aria-controls="adm-sidebar">
+    <i class="fas fa-bars"></i>
+  </button>
+
+  <nav class="adm-crumbs" aria-label="{{ _('Breadcrumb') }}">
+    <a href="{{ url_for('admin.admin') }}" class="crumb-parent"><i class="fas fa-house" aria-hidden="true"></i></a>
+    {% if ep != 'admin.admin' %}
+    <span class="sep"><i class="fas fa-chevron-right"></i></span>
+    <span class="crumb-parent">{{ m[0] }}</span>
+    {% endif %}
+    <span class="sep"><i class="fas fa-chevron-right"></i></span>
+    <span class="current">{{ m[1] }}</span>
+  </nav>
+
+  <form class="adm-top-search" role="search" action="{{ url_for('search.simple_search') }}" method="GET">
+    <i class="fas fa-search" aria-hidden="true"></i>
+    <input type="search" id="query-admin" name="query" placeholder="{{ _('Search library…') }}  /"
+      aria-label="{{ _('Search Library') }}" autocomplete="off">
+  </form>
+
+  <div class="adm-top-actions">
+    <label class="adm-lang" for="adm-locale" title="{{ _('Language') }}">
+      <input type="checkbox" id="adm-locale" onclick="setLocale()">
+      <span class="opt opt-en">EN</span>
+      <span class="track" aria-hidden="true"></span>
+      <span class="opt opt-ta">தமிழ்</span>
+    </label>
+
+    <button type="button" class="adm-icon-btn" id="adm-theme-toggle" aria-label="{{ _('Toggle theme') }}">
+      <i class="fas fa-moon"></i>
+    </button>
+
+    <a class="adm-icon-btn" href="{{ url_for('web.index') }}" title="{{ _('Open Library') }}"
+      aria-label="{{ _('Open Library') }}"><i class="fas fa-book-open"></i></a>
+
+    <div class="adm-user">
+      <button type="button" class="adm-user-btn" id="adm-user-btn" aria-haspopup="true" aria-expanded="false"
+        aria-controls="adm-user-menu">
+        <span class="adm-avatar">{% if current_user.name %}{{ current_user.name[0]|upper }}{% else %}<i class="fas fa-user"></i>{% endif %}</span>
+        <span class="adm-user-meta">
+          <strong>{{ current_user.name }}</strong>
+          <small>{{ _('Administrator') }}</small>
+        </span>
+        <i class="fas fa-chevron-down"></i>
+      </button>
+      <div class="adm-menu" id="adm-user-menu" role="menu">
+        <div class="adm-menu-head">
+          <strong>{{ current_user.name }}</strong>
+          {% if current_user.email %}<span>{{ current_user.email }}</span>{% endif %}
+        </div>
+        <a href="{{ url_for('web.profile') }}" role="menuitem"><i class="fas fa-user"></i>{{ _('My Profile') }}</a>
+        <a href="{{ url_for('web.index') }}" role="menuitem"><i class="fas fa-book"></i>{{ _('Library') }}</a>
+        <a href="{{ url_for('main.index') }}" role="menuitem"><i class="fas fa-comment"></i>{{ _('Forums') }}</a>
+        <a href="{{ url_for('tasks.get_tasks_status') }}" role="menuitem"><i class="fas fa-tasks"></i>{{ _('Tasks') }}</a>
+        <div class="divider"></div>
+        <a href="{{ url_for('web.logout') }}" class="danger" role="menuitem"><i class="fas fa-sign-out-alt"></i>{{ _('Logout') }}</a>
+      </div>
+    </div>
+  </div>
+</header>
+
+{# Hidden anchor: legacy main.js inserts AJAX results after ".navbar"; admin.js turns them into toasts #}
+<div class="navbar adm-flash-anchor" aria-hidden="true"></div>
+
+<main class="adm-content" id="adm-content">
+  <div class="adm-page-head">
+    <div class="adm-page-head-text">
+      <div class="adm-page-eyebrow"><i class="{{ m[3] }}" aria-hidden="true"></i> {{ m[0] }}</div>
+      <h1 class="adm-page-title">{% if ep == 'admin.edit_user' and title %}{{ title }}{% else %}{{ m[1] }}{% endif %}</h1>
+      {% if m[2] %}<p class="adm-page-desc">{{ m[2] }}</p>{% endif %}
+    </div>
+  </div>

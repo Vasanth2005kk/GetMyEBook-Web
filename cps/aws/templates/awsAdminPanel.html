@@ -23,18 +23,32 @@
         storeS3: "{{ _('New uploads are stored in AWS S3.') }}",
         storeLocal: "{{ _('New uploads are stored in the local library folder only.') }}",
         toggleFailed: "{{ _('Could not change the AWS S3 storage state.') }}",
+        removeTitle: "{{ _('Remove AWS credentials?') }}",
+        removeConfirm: "{{ _('Are you sure you want to remove the stored AWS credentials?') }}",
+        removeLabel: "{{ _('Remove') }}",
     };
 </script>
 
 <div class="aws-s3-page">
-    <div class="aws-admin-panel">
-        <div class="admin-panel-header">
-            <h2>{{ _('AWS S3 Storage Settings') }}</h2>
-            <p>{{ _('Configure your Amazon S3 bucket details for media storage integration. Ensure your credentials have
-                appropriate permissions.') }}</p>
+
+    <!-- ================= Left: credentials ================= -->
+    <section class="aws-admin-panel adm-card">
+        <div class="adm-card-head">
+            <div class="adm-card-head-l">
+                <span class="adm-ico coral"><i class="fas fa-key"></i></span>
+                <div class="admin-panel-header">
+                    <h2 class="adm-card-title">{{ _('AWS S3 Storage Settings') }}</h2>
+                    <p class="adm-card-sub">{{ _('Configure your Amazon S3 bucket details for media storage integration. Ensure your credentials have appropriate permissions.') }}</p>
+                </div>
+            </div>
+            {% if credential %}
+            <span class="adm-pill on">{{ _('Connected') }}</span>
+            {% else %}
+            <span class="adm-pill off">{{ _('Not connected') }}</span>
+            {% endif %}
         </div>
 
-        <form id="aws-cred-form" role="form" method="POST"
+        <form id="aws-cred-form" class="adm-card-body" role="form" method="POST"
             action="{% if credential %}/admin/aws-s3/credentials/{{ credential.id }}{% else %}/admin/aws-s3/credentials{% endif %}">
             {% if credential %}
             <input type="hidden" name="_method" value="PUT">
@@ -43,15 +57,26 @@
 
             <div class="aws-field-group">
                 <label for="aws_access_key_id">{{ _('Access Key ID') }}</label>
-                <input class="form-control" type="text" id="aws_access_key_id" name="aws_access_key_id"
-                    placeholder="AKIA..." autocomplete="off" {% if credential
-                    %}value="{{ credential.aws_access_key_id }}" {% endif %} required>
+                <div class="aws-input-icon">
+                    <i class="fas fa-id-card" aria-hidden="true"></i>
+                    <input class="form-control" type="text" id="aws_access_key_id" name="aws_access_key_id"
+                        placeholder="AKIA..." autocomplete="off" {% if credential
+                        %}value="{{ credential.aws_access_key_id }}" {% endif %} required>
+                </div>
             </div>
 
             <div class="aws-field-group">
                 <label for="aws_secret_access_key">{{ _('Secret Access Key') }}</label>
-                <input class="form-control" type="password" id="aws_secret_access_key" name="aws_secret_access_key"
-                    placeholder="{{ _('Enter your AWS Secret Access Key') }}" autocomplete="new-password">
+                <div class="aws-input-icon">
+                    <i class="fas fa-lock" aria-hidden="true"></i>
+                    <input class="form-control" type="password" id="aws_secret_access_key" name="aws_secret_access_key"
+                        placeholder="{{ _('Enter your AWS Secret Access Key') }}" autocomplete="new-password">
+                    <button type="button" class="aws-reveal" data-target="aws_secret_access_key"
+                        aria-label="{{ _('Show or hide secret key') }}"><i class="fas fa-eye"></i></button>
+                </div>
+                {% if credential %}
+                <p class="aws-form-hint">{{ _('Leave blank to keep the stored secret key.') }}</p>
+                {% endif %}
             </div>
 
             <div class="aws-two-col">
@@ -79,23 +104,31 @@
 
             <div class="aws-field-group">
                 <label for="aws_bucket_name">{{ _('Bucket Name') }}</label>
-                <input class="form-control" type="text" id="aws_bucket_name" name="bucket_name"
-                    placeholder="my-website-assets-bucket" {% if credential %}value="{{ credential.bucket_name }}" {%
-                    endif %}>
+                <div class="aws-input-icon">
+                    <i class="fas fa-bucket" aria-hidden="true"></i>
+                    <input class="form-control" type="text" id="aws_bucket_name" name="bucket_name"
+                        placeholder="my-website-assets-bucket" {% if credential %}value="{{ credential.bucket_name }}" {%
+                        endif %}>
+                </div>
             </div>
+
+            {% if credential and credential.updated_at %}
+            <p class="aws-form-hint"><i class="fas fa-clock-rotate-left"></i> {{ _('Last updated') }} {{ credential.updated_at }}</p>
+            {% endif %}
 
             <div class="aws-form-actions">
                 <button type="submit" formaction="/admin/aws-s3/test-connection" class="btn btn-default"
                     id="btn-aws-test">
-                    {{ _('Test Connection') }}
+                    <i class="fas fa-plug"></i> {{ _('Test Connection') }}
                 </button>
 
-                <button type="submit" name="submit" value="submit" class="btn btn-default" id="btn-aws-save">
-                    {{ _('Save Changes') }}
+                <button type="submit" name="submit" value="submit" class="btn btn-primary" id="btn-aws-save">
+                    <i class="fas fa-check"></i> {{ _('Save Changes') }}
                 </button>
                 {% if credential %}
+                <span class="spacer"></span>
                 <button type="button" class="btn btn-danger" id="btn-aws-remove">
-                    {{ _('Remove') }}
+                    <i class="fas fa-trash-can"></i> {{ _('Remove') }}
                 </button>
                 {% endif %}
             </div>
@@ -109,35 +142,59 @@
             <input type="hidden" name="_method" value="DELETE">
         </form>
         {% endif %}
-    </div>
-    <div class="aws-admin-panel-right">
-        <div class="admin-panel-header aws-header-with-toggle">
-            <div>
-                <h2>{{ _('AWS S3 Information') }}</h2>
-                <p>{{ _('View and manage your AWS S3 bucket information.') }}</p>
-            </div>
-            <div class="aws-toggle-box">
-                <div class="aws-toggle-wrapper">
-                    <label class="aws-switch" for="aws-service-toggle">
-                        <input type="checkbox" id="aws-service-toggle" {% if aws_active %}checked{% endif %}
-                            aria-describedby="aws-toggle-hint">
-                        <span class="aws-slider round"></span>
-                    </label>
-                    <span class="aws-toggle-label" id="aws-toggle-status">
-                        {% if aws_active %}{{ _('Enabled') }}{% else %}{{ _('Disabled') }}{% endif %}
-                    </span>
-                </div>
-                <div id="aws-toggle-hint" class="aws-toggle-hint">
-                    {% if aws_active %}{{ _('New uploads are stored in AWS S3.') }}{% else %}{{ _('New uploads are stored in the local library folder only.') }}{% endif %}
-                </div>
-            </div>
-        </div>
+    </section>
 
-        <div class="s3-info-panel card">
-            <div class="card-body">
-                <div id="s3-info-loading" class="s3-loading" style="display:flex; align-items:center; gap:8px;">
-                    <div class="spinner-border" role="status" aria-hidden="true"></div>
-                    <span>{{ _('Loading S3 information...') }}</span>
+    <!-- ================= Right: status ================= -->
+    <div class="aws-admin-panel-right">
+
+        <!-- Storage switch -->
+        <section class="adm-card aws-mode-card">
+            <div class="adm-card-body admin-panel-header aws-header-with-toggle">
+                <div class="aws-mode-text">
+                    <h2 class="adm-card-title">{{ _('AWS S3 Information') }}</h2>
+                    <p class="adm-card-sub">{{ _('View and manage your AWS S3 bucket information.') }}</p>
+                </div>
+                <div class="aws-toggle-box">
+                    <div class="aws-toggle-wrapper">
+                        <span class="aws-toggle-label" id="aws-toggle-status">
+                            {% if aws_active %}{{ _('Enabled') }}{% else %}{{ _('Disabled') }}{% endif %}
+                        </span>
+                        <label class="aws-switch" for="aws-service-toggle">
+                            <input type="checkbox" class="adm-native" id="aws-service-toggle" {% if aws_active %}checked{% endif %}
+                                aria-describedby="aws-toggle-hint">
+                            <span class="aws-slider round"></span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+            <div class="aws-mode-foot">
+                <i class="fas fa-circle-info" aria-hidden="true"></i>
+                <span id="aws-toggle-hint" class="aws-toggle-hint">
+                    {% if aws_active %}{{ _('New uploads are stored in AWS S3.') }}{% else %}{{ _('New uploads are stored in the local library folder only.') }}{% endif %}
+                </span>
+            </div>
+        </section>
+
+        <!-- Bucket overview -->
+        <section class="s3-info-panel adm-card">
+            <div class="adm-card-head">
+                <div class="adm-card-head-l">
+                    <span class="adm-ico"><i class="fas fa-chart-simple"></i></span>
+                    <div>
+                        <h2 class="adm-card-title">{{ _('Bucket Overview') }}</h2>
+                        <p class="adm-card-sub">{{ _('Live usage reported by Amazon S3') }}</p>
+                    </div>
+                </div>
+            </div>
+            <div class="adm-card-body">
+                <div id="s3-info-loading" class="s3-loading" style="display:flex;">
+                    <div class="s3-metrics">
+                        <div class="s3-metric"><span class="adm-skel" style="width:60%;"></span><span class="adm-skel" style="width:80%;height:20px;margin-top:8px;"></span></div>
+                        <div class="s3-metric"><span class="adm-skel" style="width:60%;"></span><span class="adm-skel" style="width:50%;height:20px;margin-top:8px;"></span></div>
+                        <div class="s3-metric"><span class="adm-skel" style="width:60%;"></span><span class="adm-skel" style="width:70%;height:20px;margin-top:8px;"></span></div>
+                        <div class="s3-metric"><span class="adm-skel" style="width:60%;"></span><span class="adm-skel" style="width:40%;height:20px;margin-top:8px;"></span></div>
+                    </div>
+                    <span class="sr-only">{{ _('Loading S3 information...') }}</span>
                 </div>
 
                 <div id="s3-info-error" class="alert alert-danger" style="display:none;">
@@ -145,69 +202,59 @@
                 </div>
 
                 <div id="s3-info-content" style="display:none;">
-                    <div class="s3-metrics d-flex flex-column">
-                        <div class="s3-metric card mb-2">
-                            <div class="card-body d-flex align-items-center">
-                                <div>
-                                    <div class="s3-metric-label">{{ _('Bucket Name') }}: <span id="s3-bucket-name" class="s3-metric-value"></span></div>
-                                </div>
-                            </div>
+                    <div class="s3-metrics">
+                        <div class="s3-metric s3-metric-wide">
+                            <div class="s3-metric-label"><i class="fas fa-bucket"></i> {{ _('Bucket Name') }}</div>
+                            <span id="s3-bucket-name" class="s3-metric-value"></span>
                         </div>
-
-                        <div class="s3-metric card mb-2">
-                            <div class="card-body d-flex align-items-center">
-                                <div>
-                                    <div class="s3-metric-label">{{ _('Total Objects') }}: <span id="s3-total-objects" class="s3-metric-value"></span></div>
-                                </div>
-                            </div>
+                        <div class="s3-metric">
+                            <div class="s3-metric-label"><i class="fas fa-cubes"></i> {{ _('Total Objects') }}</div>
+                            <span id="s3-total-objects" class="s3-metric-value"></span>
                         </div>
-
-                        <div class="s3-metric card mb-2">
-                            <div class="card-body d-flex align-items-center">
-                                <div>
-                                    <div class="s3-metric-label">{{ _('Storage Used') }}: <span id="s3-storage-used" class="s3-metric-value"></span></div>
-                                </div>
-                            </div>
+                        <div class="s3-metric">
+                            <div class="s3-metric-label"><i class="fas fa-hard-drive"></i> {{ _('Storage Used') }}</div>
+                            <span id="s3-storage-used" class="s3-metric-value"></span>
                         </div>
-
-                        <div id="s3-free-storage-card" class="s3-metric card mb-2" style="display:none;">
-                            <div class="card-body d-flex align-items-center">
-                                <div>
-                                    <div class="s3-metric-label">{{ _('Free Storage') }}: <span id="s3-free-storage" class="s3-metric-value"></span></div>
-                                </div>
-                            </div>
+                        <div id="s3-free-storage-card" class="s3-metric" style="display:none;">
+                            <div class="s3-metric-label"><i class="fas fa-database"></i> {{ _('Free Storage') }}</div>
+                            <span id="s3-free-storage" class="s3-metric-value"></span>
                         </div>
-
-                        <div class="s3-metric card mb-2">
-                            <div class="card-body d-flex align-items-center">
-                                <div>
-                                    <div class="s3-metric-label">{{ _('Expiring Data') }}</div>
-                                    <div id="s3-expiring" class="s3-metric-value">-</div>
-                                </div>
-                            </div>
+                        <div class="s3-metric">
+                            <div class="s3-metric-label"><i class="fas fa-hourglass-half"></i> {{ _('Expiring Data') }}</div>
+                            <div id="s3-expiring" class="s3-metric-value">-</div>
                         </div>
                     </div>
                 </div>
             </div>
-        </div>
+        </section>
 
-        <div class="s3-info-panel card" id="s3-storage-panel">
-            <div class="card-body">
-                <div class="s3-metric card mb-2">
-                    <div class="card-body">
-                        <div class="s3-metric-label">{{ _('Upload Storage') }}: <span id="s3-storage-state" class="s3-metric-value">-</span></div>
-                        <div class="s3-metric-label">{{ _('Files Stored in S3') }}: <span id="s3-stored-count" class="s3-metric-value">-</span></div>
+        <!-- Library sync -->
+        <section class="s3-info-panel adm-card" id="s3-storage-panel">
+            <div class="adm-card-head">
+                <div class="adm-card-head-l">
+                    <span class="adm-ico green"><i class="fas fa-arrows-rotate"></i></span>
+                    <div>
+                        <h2 class="adm-card-title">{{ _('Library Sync') }}</h2>
+                        <p class="adm-card-sub">{{ _('Copy existing library files to the bucket') }}</p>
                     </div>
                 </div>
-                <button type="button" class="btn btn-default" id="btn-aws-sync">{{ _('Sync Library to S3') }}</button>
             </div>
-        </div>
+            <div class="adm-card-body">
+                <ul class="adm-kv">
+                    <li><span class="k">{{ _('Upload Storage') }}</span><span id="s3-storage-state" class="v">-</span></li>
+                    <li><span class="k">{{ _('Files Stored in S3') }}</span><span id="s3-stored-count" class="v">-</span></li>
+                </ul>
+            </div>
+            <div class="adm-card-foot">
+                <button type="button" class="btn btn-default" id="btn-aws-sync"><i class="fas fa-cloud-arrow-up"></i> {{ _('Sync Library to S3') }}</button>
+            </div>
+        </section>
     </div>
-    <!-- Toast container for in-page notifications -->
-    <div id="aws-toast-container" class="aws-toast-container" aria-live="polite" aria-atomic="true"></div>
+</div>
+<!-- Toast container for in-page notifications -->
+<div id="aws-toast-container" class="aws-toast-container" aria-live="polite" aria-atomic="true"></div>
+{% endblock %}
 
-    {% endblock %}
-
-    {% block js %}
-    <script src="{{ url_for('aws_s3.static', filename='js/awsAdminPanel.js') }}"></script>
-    {% endblock %}
+{% block js %}
+<script src="{{ url_for('aws_s3.static', filename='js/awsAdminPanel.js') }}"></script>
+{% endblock %}

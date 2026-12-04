@@ -1,6 +1,14 @@
 {% extends "layout.html" %}
 {% block body %}
-   <div id="log_group" class="inputs">
+<div class="adm-card" style="margin-bottom:20px;">
+  <div class="adm-card-head">
+    <div class="adm-card-head-l">
+      <span class="adm-ico"><i class="fas fa-file-lines"></i></span>
+      <div><h2 class="adm-card-title">{{ _('Log Sources') }}</h2><p class="adm-card-sub">{{ _('Choose which log to display below') }}</p></div>
+    </div>
+  </div>
+  <div class="adm-card-body">
+   <div id="log_group" class="inputs adm-log-sources">
      {% if log_enable %}
       <div><input type="radio" name="log_radio" id="log1" value="0" checked>
       <label for="log1">{{_('Show Calibre-Web Log: ')}}</label>{{logfiles[0]}}</div>
@@ -12,16 +20,18 @@
       <label for="log0">{{_('Show Access Log: ')}}</label>{{logfiles[1]}}</div>
      {% endif %}
    </div>
-  <div class="row">
-    <div class="col-xs-6 col-sm-7">
+  </div>
+  {% if log_enable or accesslog_enable %}
+  <div class="adm-card-foot">
       {% if log_enable %}
-      <a class="btn btn-default" id="log_file_0" href="{{url_for('admin.download_log', logtype=0)}}">{{_('Download Calibre-Web Log')}}</a>
+      <a class="btn btn-default btn-sm" id="log_file_0" href="{{url_for('admin.download_log', logtype=0)}}" download><i class="fas fa-download"></i> {{_('Download Calibre-Web Log')}}</a>
       {% endif %}
       {% if accesslog_enable %}
-      <a class="btn btn-default" id="log_file_1" href="{{url_for('admin.download_log', logtype=1)}}">{{_('Download Access Log')}}</a>
+      <a class="btn btn-default btn-sm" id="log_file_1" href="{{url_for('admin.download_log', logtype=1)}}" download><i class="fas fa-download"></i> {{_('Download Access Log')}}</a>
       {% endif %}
-    </div>
   </div>
+  {% endif %}
+</div>
    <div id="renderer" class="log"></div>
 
 {% endblock %}

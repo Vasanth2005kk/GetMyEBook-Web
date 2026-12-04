@@ -1,0 +1,110 @@
+{# Admin shell — sidebar navigation. Included by layout.html for admin pages only. #}
+{% macro nav_link(endpoints, href, icon, text, extra_attrs='') -%}
+{% set ep = request.endpoint or '' %}
+<li>
+  <a href="{{ href }}" class="adm-nav-link{% if ep in endpoints %} is-active{% endif %}"
+    {% if ep in endpoints %}aria-current="page"{% endif %} {{ extra_attrs|safe }}>
+    <i class="{{ icon }}" aria-hidden="true"></i><span class="adm-nav-text">{{ text }}</span>
+  </a>
+</li>
+{%- endmacro %}
+
+<aside class="adm-sidebar" id="adm-sidebar" aria-label="{{ _('Admin navigation') }}">
+  <div class="adm-brand">
+    <a href="{{ url_for('web.index') }}" title="{{ _('Admin Dashboard') }}">
+      <img src="{{ url_for('static', filename='img/48x48 px.svg') }}" alt="GetMyEbook">
+      <span class="adm-brand-name"><span class="p1">GetMy</span><span class="p2">Ebook</span></span>
+    </a>
+    <span class="adm-brand-tag">{{ _('Admin') }}</span>
+    <button type="button" class="adm-icon-btn adm-only-mobile" id="adm-sidebar-close" aria-label="{{ _('Close menu') }}"
+      style="color:var(--adm-side-text);margin-left:4px;"><i class="fas fa-times"></i></button>
+  </div>
+
+  <nav class="adm-nav">
+    <div class="adm-nav-section">
+      <ul>
+        {{ nav_link(['admin.admin'], url_for('admin.admin'), 'fas fa-gauge-high', _('Dashboard')) }}
+      </ul>
+    </div>
+
+    <div class="adm-nav-section">
+      <div class="adm-nav-label">{{ _('Users') }}</div>
+      <ul>
+        {% if not simple %}
+        {{ nav_link(['admin.edit_user_table', 'admin.edit_user'], url_for('admin.edit_user_table'), 'fas fa-users', _('Manage Users')) }}
+        {% endif %}
+        {{ nav_link(['admin.new_user'], url_for('admin.new_user'), 'fas fa-user-plus', _('Add New User')) }}
+      </ul>
+    </div>
+
+    <div class="adm-nav-section">
+      <div class="adm-nav-label">{{ _('Library') }}</div>
+      <ul>
+        {{ nav_link(['admin.db_configuration'], url_for('admin.db_configuration'), 'fas fa-database', _('Library Database')) }}
+        {% if current_user.role_upload() and g.allow_upload %}
+        <li>
+          <form id="form-upload" class="form-upload-class" action="{{ url_for('edit-book.upload') }}"
+            data-title="{{_('Uploading...')}}" data-footer="{{_('Close')}}" data-failed="{{_('Error')}}"
+            data-message="{{_('Upload done, processing, please wait...')}}" method="post"
+            enctype="multipart/form-data" style="margin:0;padding:0;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <span class="btn-file adm-nav-link" role="button">
+              <i class="fas fa-cloud-arrow-up" aria-hidden="true"></i><span class="adm-nav-text">{{ _('Upload Books') }}</span>
+              <input id="btn-upload" name="btn-upload" type="file" title="{{ _('Upload Books') }}"
+                accept="{% for format in accept %}.{% if format != ''%}{{format}}{% else %}*{% endif %}{{ ',' if not loop.last }}{% endfor %}"
+                multiple>
+            </span>
+            <input class="hide" id="btn-upload2" name="btn-upload2" type="file"
+              accept="{% for format in accept %}.{% if format != ''%}{{format}}{% else %}*{% endif %}{{ ',' if not loop.last }}{% endfor %}">
+          </form>
+        </li>
+        {% endif %}
+        {{ nav_link(['tasks.get_tasks_status'], url_for('tasks.get_tasks_status'), 'fas fa-list-check', _('Tasks')) }}
+      </ul>
+    </div>
+
+    <div class="adm-nav-section">
+      <div class="adm-nav-label">{{ _('Storage') }}</div>
+      <ul>
+        {{ nav_link(['aws_s3.aws_s3_page', 'aws_s3.list_files'], url_for('aws_s3.aws_s3_page'), 'fab fa-aws', _('AWS S3 Storage')) }}
+      </ul>
+    </div>
+
+    <div class="adm-nav-section">
+      <div class="adm-nav-label">{{ _('Community') }}</div>
+      <ul>
+        {{ nav_link(['admin.forum_panel'], url_for('admin.forum_panel'), 'fas fa-comments', _('Forum Management')) }}
+        {{ nav_link(['admin.comments_panel'], url_for('admin.comments_panel'), 'fas fa-comment-dots', _('Comments')) }}
+      </ul>
+    </div>
+
+    <div class="adm-nav-section">
+      <div class="adm-nav-label">{{ _('Settings') }}</div>
+      <ul>
+        {{ nav_link(['admin.configuration'], url_for('admin.configuration'), 'fas fa-sliders', _('Basic Configuration')) }}
+        {{ nav_link(['admin.view_configuration', 'admin.update_view_configuration'], url_for('admin.view_configuration'), 'fas fa-palette', _('UI Configuration')) }}
+        {{ nav_link(['admin.edit_mailsettings', 'admin.update_mailsettings'], url_for('admin.edit_mailsettings'), 'fas fa-envelope', _('Email Server')) }}
+        {{ nav_link(['admin.edit_scheduledtasks', 'admin.update_scheduledtasks'], url_for('admin.edit_scheduledtasks'), 'fas fa-clock', _('Scheduled Tasks')) }}
+      </ul>
+    </div>
+
+    <div class="adm-nav-section">
+      <div class="adm-nav-label">{{ _('System') }}</div>
+      <ul>
+        {{ nav_link(['admin.view_logfile'], url_for('admin.view_logfile'), 'fas fa-file-lines', _('Logs')) }}
+        {{ nav_link([], url_for('admin.download_debug'), 'fas fa-bug', _('Debug Package'), 'download') }}
+      </ul>
+    </div>
+  </nav>
+
+  <div class="adm-side-footer">
+    <ul style="list-style:none;margin:0;padding:0;">
+      <li>
+        <a href="{{ url_for('web.index') }}" class="adm-nav-link">
+          <i class="fas fa-arrow-left" aria-hidden="true"></i><span class="adm-nav-text">{{ _('Back to Library') }}</span>
+        </a>
+      </li>
+    </ul>
+  </div>
+</aside>
+<div class="adm-overlay" id="adm-overlay" aria-hidden="true"></div>

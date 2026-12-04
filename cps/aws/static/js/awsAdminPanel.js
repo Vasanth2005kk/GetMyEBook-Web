@@ -15,6 +15,10 @@
 
         function showToast(message, type, subtitle) {
             type = type || 'success';
+            // Use the shared admin toast system when available (same look across admin pages)
+            if (window.AdminUI && window.AdminUI.toast) {
+                return $(window.AdminUI.toast(message, type === 'error' ? 'danger' : type, { html: true, sub: subtitle }));
+            }
             var $container = $('#aws-toast-container');
             if (!$container.length) {
                 $container = $('<div id="aws-toast-container" class="aws-toast-container" aria-live="polite" aria-atomic="true"></div>');
@@ -66,13 +70,14 @@
                 bucket_name: $.trim($('#aws_bucket_name').val() || ''),
                 default_output_format: $.trim($('#aws_default_output_format').val() || '')
             };
+            $btnTest.addClass('is-loading');
             postTestConnection(payload).then(function (r) {
                 var ok = r.json && r.json.success;
                 var msg = (r.json && r.json.message) || (ok ? 'Connection test succeeded.' : 'Connection test failed.');
                 showToast(msg, ok ? 'success' : 'error');
             }).catch(function (err) {
                 showToast('Error testing connection: ' + (err && err.message ? err.message : String(err)), 'error');
-            });
+            }).then(function () { $btnTest.removeClass('is-loading'); });
         });
 
         $btnSave.on('click', function (ev) {
@@ -85,8 +90,10 @@
                 bucket_name: $.trim($('#aws_bucket_name').val() || ''),
                 default_output_format: $.trim($('#aws_default_output_format').val() || '')
             };
+            $btnSave.addClass('is-loading');
             postTestConnection(payload).then(function (r) {
                 var ok = r.json && r.json.success;
+                if (!ok) { $btnSave.removeClass('is-loading'); }
                 if (ok) {
                     showToast(r.json.message || 'Connection verified — saving...', 'success');
                     // Use native submit via prototype in case form has a named field 'submit'
@@ -100,18 +107,34 @@
                     showToast(r.json.message || 'Connection test failed — not saved.', 'error');
                 }
             }).catch(function (err) {
+                $btnSave.removeClass('is-loading');
                 showToast('Error testing connection: ' + (err && err.message ? err.message : String(err)), 'error');
             });
+        });
+
+        // Show / hide the secret key
+        $('.aws-reveal').on('click', function () {
+            var input = document.getElementById($(this).data('target'));
+            if (!input) { return; }
+            var show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            $(this).find('i').toggleClass('fa-eye', !show).toggleClass('fa-eye-slash', show);
         });
 
         if ($btnRemove && $btnRemove.length) {
             $btnRemove.on('click', function (ev) {
                 ev.preventDefault();
                 ev.stopPropagation();
-                if (confirm('Are you sure you want to remove the stored AWS credentials?')) {
+                var strs = window.AWS_S3_STRINGS || {};
+                var msg = strs.removeConfirm || 'Are you sure you want to remove the stored AWS credentials?';
+                var ask = (window.AdminUI && window.AdminUI.confirm)
+                    ? window.AdminUI.confirm({ title: strs.removeTitle, message: msg, confirmText: strs.removeLabel })
+                    : Promise.resolve(confirm(msg));
+                ask.then(function (ok) {
+                    if (!ok) { return; }
                     var delForm = document.getElementById('aws-delete-form');
-                    if (delForm) { delForm.submit(); }
-                }
+                    if (delForm) { $btnRemove.addClass('is-loading'); delForm.submit(); }
+                });
             });
         }
 
@@ -234,7 +257,7 @@
             var headers = { 'Content-Type': 'application/json' };
             var csrf = getCsrfToken();
             if (csrf) { headers['X-CSRFToken'] = csrf; }
-            $btnSync.prop('disabled', true);
+            $btnSync.prop('disabled', true).addClass('is-loading');
             fetch('/admin/aws-s3/sync', {
                 method: 'POST', credentials: 'same-origin', headers: headers, body: '{}'
             }).then(function (resp) {
@@ -244,7 +267,7 @@
             }).catch(function () {
                 showToast('Failed to start library sync.', 'error');
             }).then(function () {
-                $btnSync.prop('disabled', false);
+                $btnSync.prop('disabled', false).removeClass('is-loading');
             });
         });
 

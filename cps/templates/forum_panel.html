@@ -66,7 +66,6 @@
 
 {% block body %}
 <div class="col-sm-12">
-    <h2 class="{{page}}">{{_(title)}}</h2>
     <!-- Forum Table -->
     <table id="forum-table" class="table table-no-bordered table-striped" data-search="true">
         <thead>
@@ -197,7 +196,11 @@
             var row = $table.bootstrapTable('getData')[index];
             var threadId = row.id;
 
-            if (confirm('{{_("Are you sure you want to delete this forum thread?")}}')) {
+            var askDelete = (window.AdminUI && window.AdminUI.confirm)
+                ? window.AdminUI.confirm({ title: '{{_("Delete")}}', message: '{{_("Are you sure you want to delete this forum thread?")}}', confirmText: '{{_("Delete")}}' })
+                : Promise.resolve(confirm('{{_("Are you sure you want to delete this forum thread?")}}'));
+            askDelete.then(function (ok) {
+            if (ok) {
                 $.ajax({
                     url: "{{ url_for('admin.delete_forum_admin') }}",
                     type: "POST",
@@ -215,6 +218,7 @@
                                 field: 'id',
                                 values: [threadId]
                             });
+                            if (window.AdminUI) { window.AdminUI.toast('{{_("Forum thread deleted")}}', 'success'); }
                         } else {
                             alert('Error: ' + (res.message || 'Unknown error'));
                         }
@@ -224,6 +228,7 @@
                     }
                 });
             }
+            });
         });
     });
 </script>
