@@ -1,0 +1,119 @@
+/* ==========================================================================
+   AWS S3 admin page — built on the admin design system (cps/static/css/admin.css).
+   Everything is scoped to .aws-s3-page so nothing leaks into other pages.
+   ========================================================================== */
+
+.aws-s3-page {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 20px;
+  align-items: start;
+}
+@media (max-width: 1199.98px) {
+  .aws-s3-page { grid-template-columns: minmax(0, 1fr); }
+}
+
+.aws-s3-page .aws-admin-panel-right { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.aws-s3-page .admin-panel-header h2,
+.aws-s3-page .admin-panel-header p { margin: 0; }
+.aws-s3-page .admin-panel-header p { margin-top: 2px; }
+
+/* ---------- Credentials form ---------- */
+.aws-s3-page #aws-cred-form { display: block; }
+.aws-s3-page .aws-field-group { margin-bottom: 18px; }
+.aws-s3-page .aws-field-group label { display: block; }
+.aws-s3-page .aws-two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+@media (max-width: 575.98px) { .aws-s3-page .aws-two-col { grid-template-columns: 1fr; } }
+
+.aws-s3-page .aws-input-icon { position: relative; }
+.aws-s3-page .aws-input-icon > i {
+  position: absolute; left: 13px; top: 50%; transform: translateY(-50%);
+  color: var(--adm-muted); font-size: 13px; pointer-events: none;
+}
+.aws-s3-page .aws-input-icon .form-control { padding-left: 38px; }
+.aws-s3-page .aws-input-icon .form-control[type="password"],
+.aws-s3-page .aws-input-icon .form-control#aws_secret_access_key { padding-right: 44px; }
+.aws-s3-page .aws-reveal {
+  position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+  width: 34px; height: 32px; border: 0; border-radius: 7px; background: transparent;
+  color: var(--adm-text-3); cursor: pointer;
+}
+.aws-s3-page .aws-reveal:hover { background: var(--adm-surface-3); color: var(--adm-text); }
+
+.aws-s3-page .aws-form-hint { font-size: 12.5px; color: var(--adm-text-3); margin: 6px 0 0; display: flex; align-items: center; gap: 6px; }
+
+.aws-s3-page .aws-form-actions {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  margin: 24px -20px -20px; padding: 14px 20px;
+  border-top: 1px solid var(--adm-border);
+  background: var(--adm-surface-2);
+  border-radius: 0 0 var(--adm-radius-lg) var(--adm-radius-lg);
+}
+.aws-s3-page .aws-form-actions .spacer { flex: 1; }
+@media (max-width: 575.98px) { .aws-s3-page .aws-form-actions .btn { flex: 1 1 auto; } .aws-s3-page .aws-form-actions .spacer { display: none; } }
+
+/* ---------- Storage mode card ---------- */
+.aws-s3-page .aws-mode-card { overflow: hidden; }
+.aws-s3-page .aws-header-with-toggle { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.aws-s3-page .aws-mode-text { min-width: 0; }
+.aws-s3-page .aws-toggle-wrapper { display: flex; align-items: center; gap: 10px; }
+.aws-s3-page .aws-toggle-label { font-size: 13px; font-weight: 600; color: var(--adm-text-2); min-width: 56px; text-align: right; }
+.aws-s3-page .aws-mode-foot {
+  display: flex; align-items: center; gap: 8px;
+  padding: 12px 20px; font-size: 13px;
+  border-top: 1px solid var(--adm-border);
+  background: var(--adm-surface-2); color: var(--adm-text-2);
+}
+.aws-s3-page .aws-mode-foot i { color: var(--adm-info); }
+.aws-s3-page .aws-mode-card:has(#aws-service-toggle:checked) .aws-mode-foot { background: var(--adm-success-soft); color: var(--adm-success); }
+.aws-s3-page .aws-mode-card:has(#aws-service-toggle:checked) .aws-mode-foot i { color: var(--adm-success); }
+.aws-s3-page .aws-mode-card:has(#aws-service-toggle:checked) .aws-toggle-label { color: var(--adm-success); }
+
+/* Switch */
+.aws-s3-page .aws-switch { position: relative; display: inline-block; width: 46px; height: 26px; margin: 0; flex-shrink: 0; }
+.aws-s3-page .aws-switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+.aws-s3-page .aws-slider {
+  position: absolute; cursor: pointer; inset: 0;
+  background: var(--adm-border-strong);
+  border-radius: 99px;
+  transition: background .2s;
+}
+.aws-s3-page .aws-slider::before {
+  content: ''; position: absolute; left: 3px; top: 3px;
+  width: 20px; height: 20px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25);
+  transition: transform .2s cubic-bezier(.2,.8,.2,1);
+}
+.aws-s3-page .aws-switch input:checked + .aws-slider { background: var(--adm-success); }
+.aws-s3-page .aws-switch input:checked + .aws-slider::before { transform: translateX(20px); }
+.aws-s3-page .aws-switch input:focus-visible + .aws-slider { box-shadow: 0 0 0 3px var(--adm-primary-ring); }
+.aws-s3-page .aws-switch input:disabled + .aws-slider { opacity: .55; cursor: progress; }
+
+/* ---------- Metrics ---------- */
+.aws-s3-page .s3-loading { display: block; }
+.aws-s3-page .s3-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; }
+.aws-s3-page .s3-metric {
+  padding: 14px; border-radius: var(--adm-radius);
+  background: var(--adm-surface-2); border: 1px solid var(--adm-border);
+  display: flex; flex-direction: column; min-width: 0;
+}
+.aws-s3-page .s3-metric-wide { grid-column: 1 / -1; }
+.aws-s3-page .s3-metric-label { font-size: 12px; font-weight: 500; color: var(--adm-text-3); display: flex; align-items: center; gap: 6px; }
+.aws-s3-page .s3-metric-label i { font-size: 11px; color: var(--adm-muted); }
+.aws-s3-page .s3-metric-value { margin-top: 6px; font-size: 17px; font-weight: 700; color: var(--adm-text); letter-spacing: -.01em; word-break: break-all; }
+.aws-s3-page #s3-expiring.s3-metric-value { font-size: 14px; font-weight: 600; color: var(--adm-text-2); }
+.aws-s3-page #s3-info-error { margin: 0; }
+@media (max-width: 479.98px) { .aws-s3-page .s3-metrics { grid-template-columns: 1fr; } }
+
+/* ---------- Legacy toast (fallback only; admin.js normally handles toasts) ---------- */
+.aws-toast-container { position: fixed; right: 20px; bottom: 20px; z-index: 10050; display: flex; flex-direction: column; gap: 10px; max-width: 380px; }
+.aws-toast {
+  background: var(--adm-surface, #fff); color: var(--adm-text, #0f172a);
+  border: 1px solid var(--adm-border, #e3e8ef); border-left: 4px solid #16a34a;
+  border-radius: 12px; padding: 12px 14px; box-shadow: 0 12px 32px rgba(15,23,42,.18);
+  opacity: 0; transform: translateY(8px); transition: opacity .25s, transform .25s;
+}
+.aws-toast.show { opacity: 1; transform: none; }
+.aws-toast.error { border-left-color: #dc2626; }
+.aws-toast .msg { font-weight: 600; }
+.aws-toast .sub { display: block; font-weight: 400; opacity: .85; margin-top: 4px; font-size: .92rem; }

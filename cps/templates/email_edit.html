@@ -6,7 +6,7 @@
 {% block body %}
 <div class="discover">
   <h1>{{title}}</h1>
-  <form role="form" class="col-md-10 col-lg-6" method="POST">
+  <form role="form" class="col-md-10 col-lg-6 adm-form-card" method="POST">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     {% if feature_support['gmail'] %}
     <div class="form-group">
@@ -62,16 +62,18 @@
           <button type="button" id="attachement_size" class="btn btn-default" disabled>MB</button>
         </span>
       </div>
-      <button type="submit" name="submit" value="submit" class="btn btn-default">{{_('Save')}}</button>
-      <button type="submit" name="test" value="test" class="btn btn-default">{{_('Save and Send Test Email')}}</button>
+      <div class="adm-btn-row">
+      <button type="submit" name="submit" value="submit" class="btn btn-primary"><i class="fas fa-check"></i> {{_('Save')}}</button>
+      <button type="submit" name="test" value="test" class="btn btn-default"><i class="fas fa-paper-plane"></i> {{_('Save and Send Test Email')}}</button>
+      </div>
    {% if feature_support['gmail'] %}
     </div>
    {% endif %}
-      <a href="{{ url_for('admin.admin') }}" id="email_back" class="btn btn-default">{{_('Back')}}</a>
+      <div class="adm-btn-row"><a href="{{ url_for('admin.admin') }}" id="email_back" class="btn btn-default"><i class="fas fa-arrow-left"></i> {{_('Back')}}</a></div>
   </form>
     {% if g.allow_registration and not simple%}
-  <div class="col-md-10 col-lg-6">
-    <h2>{{_('Allowed Domains (Whitelist)')}}</h2>
+  <div class="col-md-10 col-lg-6 adm-form-card">
+    <h2 class="adm-form-section-title">{{_('Allowed Domains (Whitelist)')}}</h2>
     <form id="domain_add_allow" action="{{ url_for('admin.add_domain',allow=1)}}" method="POST">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="form-group required">
@@ -89,7 +91,7 @@
     </tr>
     </thead>
   </table>
-  <h2>{{_('Denied Domains (Blacklist)')}}</h2>
+  <h2 class="adm-form-section-title" style="margin-top:28px;">{{_('Denied Domains (Blacklist)')}}</h2>
     <table class="table table-no-bordered" id="domain-deny-table" data-url="{{url_for('admin.list_domain', allow=0)}}" data-id-field="id" data-show-header="false" data-editable-mode="inline" data-locale="{{ current_user.locale }}">
       <thead>
         <tr>

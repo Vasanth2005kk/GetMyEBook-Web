@@ -37,6 +37,7 @@ from sqlalchemy.exc import IntegrityError, InvalidRequestError, OperationalError
 from sqlalchemy.sql.expression import text, func, false, not_, and_, or_
 from sqlalchemy.orm.attributes import flag_modified
 from sqlalchemy.sql.functions import coalesce
+from sqlalchemy import cast, Float
 
 from werkzeug.datastructures import Headers
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -61,6 +62,8 @@ from .services.worker import WorkerThread
 from .tasks_status import render_task_status
 from .usermanagement import user_login_required
 from .string_helper import strip_whitespaces
+from .aws import storageSync
+from .aws.fileValidation import ALLOWED_TYPES, sniff_mime_type, FileValidationError
 from urllib.parse import quote , unquote
 from cps.models.ratings import Ratings
 from cps.models.tags import Tags
@@ -92,10 +95,16 @@ except ImportError:
     sort = sorted  # Just use regular sort then, may cause issues with badly named pages in cbz/cbr files
 
 
+# Hosts used by Google Analytics (gtag.js) for loading the script and sending hits
+GOOGLE_ANALYTICS_HOSTS = ["https://www.googletagmanager.com", "https://*.google-analytics.com",
+                          "https://*.analytics.google.com", "https://*.googletagmanager.com"]
+
+
 @app.after_request
 def add_security_headers(resp):
     default_src = ([host.strip() for host in config.config_trustedhosts.split(',') if host] +
-                   ["'self'", "'unsafe-inline'", "'unsafe-eval'", "blob:", "https://cdnjs.cloudflare.com", "https://cdn.jsdelivr.net"])
+                   ["'self'", "'unsafe-inline'", "'unsafe-eval'", "blob:", "https://cdnjs.cloudflare.com", "https://cdn.jsdelivr.net"] +
+                   GOOGLE_ANALYTICS_HOSTS)
     csp = "default-src " + ' '.join(default_src)
     # Blob usage is allowed for book reading endpoints
     if (request.endpoint == "web.read_book" or request.endpoint == "web.read_book_pdf"):
@@ -106,7 +115,7 @@ def add_security_headers(resp):
     csp += "; img-src 'self'"
     if request.path.startswith("/author/") and config.config_use_goodreads:
         csp += " images.gr-assets.com i.gr-assets.com s.gr-assets.com"
-    csp += " data:"
+    csp += " data: " + ' '.join(GOOGLE_ANALYTICS_HOSTS)
     if request.endpoint == "edit-book.show_edit_book":
         csp += " *"
     if request.endpoint == "web.read_book" or request.endpoint == "web.read_book_pdf":
@@ -309,12 +318,7 @@ def get_languages_json():
 def get_matching_tags():
     tag_dict = {'tags': []}
     q = calibre_db.session.query(db.Books).filter(calibre_db.common_filters(True))
-    # Only try to create function if on SQLite
-    if calibre_db.engine.driver == 'sqlite':
-        try:
-            calibre_db.session.connection().connection.connection.create_function("lower", 1, db.lcase)
-        except Exception as e:
-            log.warning(f"Could not create SQLite function: {e}")
+    
     author_input = request.args.get('author_name') or ''
     title_input = request.args.get('book_title') or ''
     include_tag_inputs = request.args.getlist('include_tag') or ''
@@ -1026,6 +1030,12 @@ def upload_author_image():
         if file_ext not in ['.jpg', '.jpeg', '.png', '.gif', '.webp']:
             log.error(f"Invalid file format: {file_ext}")
             return jsonify({'error': 'Invalid file format'}), 400
+        try:
+            if sniff_mime_type(image_file.stream) not in ALLOWED_TYPES["images"][file_ext.lstrip('.')]:
+                log.error(f"Image content does not match extension {file_ext}")
+                return jsonify({'error': 'Invalid file format'}), 400
+        except FileValidationError as e:
+            return jsonify({'error': e.message}), e.status
         
         filename = f"author_{author_id}_{uuid.uuid4().hex[:8]}{file_ext}"
         log.info(f"Generated filename: {filename}")
@@ -1068,7 +1078,12 @@ def upload_author_image():
             return jsonify({'error': 'Author not found'}), 404
         
         log.info(f"Upload completed successfully: {filename}")
-        return jsonify({'success': True, 'filename': filename})
+        response = {'success': True, 'filename': filename}
+        s3_warning = storageSync.mirror_image(storageSync.AUTHOR_IMAGE, author.id, filepath, "authors",
+                                              current_user.id)
+        if s3_warning:
+            response['warning'] = s3_warning
+        return jsonify(response)
     except Exception as e:
         log.error(f"Upload exception: {e}")
         return jsonify({'error': str(e)}), 500
@@ -1130,7 +1145,11 @@ def delete_author_image():
             return jsonify({'error': f'Database error: {str(e)}'}), 500
         
         log.info(f"Delete completed successfully for author {author_id}")
-        return jsonify({'success': True})
+        response = {'success': True}
+        s3_errors = storageSync.delete_entity_files(storageSync.AUTHOR_IMAGE, author.id)
+        if s3_errors:
+            response['warning'] = s3_errors[0]
+        return jsonify(response)
     except Exception as e:
         log.error(f"Delete exception: {e}")
         return jsonify({'error': str(e)}), 500
@@ -1222,11 +1241,13 @@ def series_list():
                                          page="series",
                                          data="series", order=order_no)
         else:
+            # series_index is stored as text, cast it so numeric comparison works on PostgreSQL
+            series_index_num = cast(func.coalesce(func.nullif(db.Books.series_index, ''), '0'), Float)
             entries = (calibre_db.session.query(db.Books, func.count('books_series_link').label('count'),
-                                                func.max(db.Books.series_index), db.Books.id)
+                                                func.max(series_index_num), db.Books.id)
                        .join(db.books_series_link).join(db.Series).filter(calibre_db.common_filters())
                        .group_by(db.Series.id, db.Books.id)
-                       .having(or_(func.max(db.Books.series_index) > 0))
+                       .having(func.max(series_index_num) > 0)
                        .order_by(order)
                        .all())
             return render_title_template('grid.html', entries=entries, folder='web.books_list', charlist=char_list,
@@ -1397,7 +1418,10 @@ def serve_book(book_id, book_format, anyname):
         return "File not in Database"
     range_header = request.headers.get('Range', None)
 
-    # Serve books from local filesystem only
+    # Serve books from the local filesystem (readers need same-origin, range-capable responses);
+    # a missing local copy is restored from S3 first
+    if not os.path.isfile(os.path.join(config.get_book_path(), book.path, data.name + "." + book_format)):
+        storageSync.restore_book_format(book, data)
     if book_format.upper() == 'TXT':
         log.info('Serving book: %s', data.name)
         try:
@@ -1960,7 +1984,7 @@ def read_book(book_id, book_format):
                 if len(book.series):
                     title = title + " - " + book.series[0].name
                     if book.series_index:
-                        title = title + " #" + '{0:.2f}'.format(book.series_index).rstrip('0').rstrip('.')
+                        title = title + " #" + '{0:.2f}'.format(float(book.series_index)).rstrip('0').rstrip('.')
                 log.debug("Start comic reader for %d", book_id)
                 return render_title_template('readcbr.html', comicfile=all_name, title=title,
                                              extension=fileExt, bookmark=bookmark)

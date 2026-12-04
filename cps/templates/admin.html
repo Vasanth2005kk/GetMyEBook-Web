@@ -1,272 +1,415 @@
 {% extends "layout.html" %}
 {% macro display_bool_setting(setting_value) -%}
-{% if setting_value %}<span class="glyphicon glyphicon-ok"></span>{% else %}<span
-  class="glyphicon glyphicon-remove"></span>{% endif %}
+{% if setting_value %}<span class="adm-pill on">{{ _('Enabled') }}</span>{% else %}<span class="adm-pill off">{{ _('Disabled') }}</span>{% endif %}
+{%- endmacro %}
+{% macro bool_icon(setting_value) -%}
+{% if setting_value %}<i class="fas fa-circle-check adm-yes" title="{{ _('Yes') }}"></i><span class="sr-only">{{ _('Yes') }}</span>{% else %}<i class="fas fa-minus adm-no" title="{{ _('No') }}"></i><span class="sr-only">{{ _('No') }}</span>{% endif %}
 {%- endmacro %}
 {% block body %}
-<div class="container-fluid">
-  <div class="row">
-    <div class="col">
-      <h2 style="margin: 1rem;">{{_('Users')}}</h2>
-      {% if allUser.__len__() < 10 %} <table class="table table-striped" id="table_user">
+{% set ns = namespace(users=0, admins=0) %}
+{% for user in allUser %}
+  {% if not user.role_anonymous() %}
+    {% set ns.users = ns.users + 1 %}
+    {% if user.role_admin() %}{% set ns.admins = ns.admins + 1 %}{% endif %}
+  {% endif %}
+{% endfor %}
+
+<!-- ============ Stat cards ============ -->
+<section class="adm-stats" aria-label="{{ _('Summary') }}">
+  <div class="adm-card adm-stat">
+    <div class="adm-stat-top">
+      <span class="adm-stat-label">{{ _('Users') }}</span>
+      <span class="adm-ico"><i class="fas fa-users"></i></span>
+    </div>
+    <div class="adm-stat-value">{{ ns.users }}</div>
+    <div class="adm-stat-meta"><i class="fas fa-shield-halved"></i> {{ ns.admins }} {{ _('Admin') if ns.admins == 1 else _('Admins') }}</div>
+  </div>
+
+  <div class="adm-card adm-stat" id="adm-stat-storage" data-url="{{ url_for('aws_s3.storage_status') }}">
+    <div class="adm-stat-top">
+      <span class="adm-stat-label">{{ _('Upload Storage') }}</span>
+      <span class="adm-ico coral"><i class="fas fa-hard-drive"></i></span>
+    </div>
+    <div class="adm-stat-value"><span class="adm-skel" style="width:110px;height:24px;"></span></div>
+    <div class="adm-stat-meta"><span class="adm-skel" style="width:140px;"></span></div>
+  </div>
+
+  <div class="adm-card adm-stat">
+    <div class="adm-stat-top">
+      <span class="adm-stat-label">{{ _('Email Server') }}</span>
+      <span class="adm-ico sky"><i class="fas fa-envelope"></i></span>
+    </div>
+    <div class="adm-stat-value sm">
+      {% if config.get_mail_server_configured() %}{{ _('Configured') }}{% else %}{{ _('Not configured') }}{% endif %}
+    </div>
+    <div class="adm-stat-meta">
+      {% if config.get_mail_server_configured() %}
+      <span class="adm-pill on">{{ _('Gmail via Oauth2') if config.mail_server_type != 0 else _('SMTP') }}</span>
+      {% else %}
+      <a href="{{ url_for('admin.edit_mailsettings') }}">{{ _('Set up email') }} <i class="fas fa-arrow-right" style="font-size:10px;"></i></a>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="adm-card adm-stat">
+    <div class="adm-stat-top">
+      <span class="adm-stat-label">{{ _('Uploads') }}</span>
+      <span class="adm-ico green"><i class="fas fa-cloud-arrow-up"></i></span>
+    </div>
+    <div class="adm-stat-value sm">{% if config.config_uploading %}{{ _('Enabled') }}{% else %}{{ _('Disabled') }}{% endif %}</div>
+    <div class="adm-stat-meta"><i class="fas fa-book"></i> {{ config.config_books_per_page }} {{ _('Books per Page') }}</div>
+  </div>
+</section>
+
+<div class="adm-grid">
+
+  <!-- ============ Users ============ -->
+  <section class="adm-card adm-span-12">
+    <div class="adm-card-head">
+      <div class="adm-card-head-l">
+        <span class="adm-ico"><i class="fas fa-users"></i></span>
+        <div>
+          <h2 class="adm-card-title">{{_('Users')}}</h2>
+          <p class="adm-card-sub">{{ _('Accounts and their permissions') }}</p>
+        </div>
+      </div>
+      <div class="adm-page-actions">
+        {% if not simple %}
+        <a class="btn btn-default btn-sm" id="admin_user_table" href="{{url_for('admin.edit_user_table')}}"><i class="fas fa-pen-to-square"></i> {{_('Edit Users')}}</a>
+        {% endif %}
+        <a class="btn btn-primary btn-sm" id="admin_new_user" href="{{url_for('admin.new_user')}}"><i class="fas fa-plus"></i> {{_('Add New User')}}</a>
+        {% if (config.config_login_type == 1) %}
+        <div class="btn btn-default btn-sm" id="import_ldap_users" data-toggle="modal" data-target="#StatusDialog"><i class="fas fa-file-import"></i> {{_('Import LDAP Users')}}</div>
+        {% endif %}
+      </div>
+    </div>
+    {% if allUser.__len__() < 10 %}
+    <div class="adm-table-wrap">
+      <table class="table table-striped" id="table_user">
         <tr>
           <th>{{_('Username')}}</th>
           <th>{{_('Email')}}</th>
           <th>{{_('Send to eReader Email')}}</th>
           <th>{{_('Downloads')}}</th>
-          <th class="hidden-xs ">{{_('Admin')}}</th>
-          <th class="hidden-xs hidden-sm">{{_('Password')}}</th>
+          <th class="hidden-xs text-center">{{_('Admin')}}</th>
+          <th class="hidden-xs hidden-sm text-center">{{_('Password')}}</th>
           {% if config.config_uploading %}
-          <th class="hidden-xs hidden-sm">{{_('Upload')}}</th>
+          <th class="hidden-xs hidden-sm text-center">{{_('Upload')}}</th>
           {% endif %}
-          <th class="hidden-xs hidden-sm">{{_('Download')}}</th>
-          <th class="hidden-xs hidden-sm hidden-md">{{_('View Books')}}</th>
-          <th class="hidden-xs hidden-sm hidden-md">{{_('Edit')}}</th>
-          <th class="hidden-xs hidden-sm hidden-md">{{_('Delete')}}</th>
-          <th class="hidden-xs hidden-sm hidden-md">{{_('Public Shelf')}}</th>
+          <th class="hidden-xs hidden-sm text-center">{{_('Download')}}</th>
+          <th class="hidden-xs hidden-sm hidden-md text-center">{{_('View Books')}}</th>
+          <th class="hidden-xs hidden-sm hidden-md text-center">{{_('Edit')}}</th>
+          <th class="hidden-xs hidden-sm hidden-md text-center">{{_('Delete')}}</th>
+          <th class="hidden-xs hidden-sm hidden-md text-center">{{_('Public Shelf')}}</th>
         </tr>
         {% for user in allUser %}
         {% if not user.role_anonymous() or config.config_anonbrowse %}
         <tr>
-          <td><a class="session" href="{{url_for('admin.edit_user', user_id=user.id)}}">{{user.name}}</a></td>
+          <td>
+            <div class="adm-user-cell">
+              <span class="adm-avatar">{{ user.name[0]|upper if user.name else '?' }}</span>
+              <a class="session" href="{{url_for('admin.edit_user', user_id=user.id)}}">{{user.name}}</a>
+            </div>
+          </td>
           <td>{{user.email}}</td>
           <td>{{user.kindle_mail}}</td>
-          <td>{{user.downloads.count()}}</td>
-          <td class="hidden-xs">{{ display_bool_setting(user.role_admin()) }}</td>
-          <td class="hidden-xs hidden-sm">{{ display_bool_setting(user.role_passwd()) }}</td>
+          <td><span class="adm-pill info no-dot">{{user.downloads.count()}}</span></td>
+          <td class="hidden-xs text-center">{{ bool_icon(user.role_admin()) }}</td>
+          <td class="hidden-xs hidden-sm text-center">{{ bool_icon(user.role_passwd()) }}</td>
           {% if config.config_uploading %}
-          <td class="hidden-xs hidden-sm">{{ display_bool_setting(user.role_upload()) }}</td>
+          <td class="hidden-xs hidden-sm text-center">{{ bool_icon(user.role_upload()) }}</td>
           {% endif %}
-          <td class="hidden-xs hidden-sm">{{ display_bool_setting(user.role_download()) }}</td>
-          <td class="hidden-xs hidden-sm hidden-md">{{ display_bool_setting(user.role_viewer()) }}</td>
-          <td class="hidden-xs hidden-sm hidden-md">{{ display_bool_setting(user.role_edit()) }}</td>
-          <td class="hidden-xs hidden-sm hidden-md">{{ display_bool_setting(user.role_delete_books()) }}</td>
-          <td class="hidden-xs hidden-sm hidden-md">{{ display_bool_setting(user.role_edit_shelfs()) }}</td>
+          <td class="hidden-xs hidden-sm text-center">{{ bool_icon(user.role_download()) }}</td>
+          <td class="hidden-xs hidden-sm hidden-md text-center">{{ bool_icon(user.role_viewer()) }}</td>
+          <td class="hidden-xs hidden-sm hidden-md text-center">{{ bool_icon(user.role_edit()) }}</td>
+          <td class="hidden-xs hidden-sm hidden-md text-center">{{ bool_icon(user.role_delete_books()) }}</td>
+          <td class="hidden-xs hidden-sm hidden-md text-center">{{ bool_icon(user.role_edit_shelfs()) }}</td>
         </tr>
         {% endif %}
         {% endfor %}
-        </table>
-        {% endif %}
-        {% if not simple %}
-        <a class="btn btn-default" id="admin_user_table" href="{{url_for('admin.edit_user_table')}}">{{_('Edit
-          Users')}}</a>
-        {% endif %}
-        <a class="btn btn-default" id="admin_new_user" href="{{url_for('admin.new_user')}}">{{_('Add New User')}}</a>
-        {% if (config.config_login_type == 1) %}
-        <div class="btn btn-default" id="import_ldap_users" data-toggle="modal" data-target="#StatusDialog">{{_('Import
-          LDAP Users')}}</div>
-        {% endif %}
+      </table>
     </div>
-  </div>
-
-  <div class="row">
-    <div class="col">
-      <h2 style="margin: 1rem;">{{_('Email Server Settings')}}</h2>
-      {% if config.get_mail_server_configured() %}
-      {% if config.mail_server_type == 0 %}
-      <div class="col-xs-12 col-sm-12">
-        <div class="row">
-          <div class="col-xs-6 col-sm-3">{{_('SMTP Hostname')}}</div>
-          <div class="col-xs-6 col-sm-3">{{config.mail_server}}</div>
-        </div>
-        <div class="row">
-          <div class="col-xs-6 col-sm-3">{{_('SMTP Port')}}</div>
-          <div class="col-xs-6 col-sm-3">{{config.mail_port}}</div>
-        </div>
-        <div class="row">
-          <div class="col-xs-6 col-sm-3">{{_('Encryption')}}</div>
-          <div class="col-xs-6 col-sm-3">{{ display_bool_setting(config.mail_use_ssl) }}</div>
-        </div>
-        <div class="row">
-          <div class="col-xs-6 col-sm-3">{{_('SMTP Login')}}</div>
-          <div class="col-xs-6 col-sm-3">{{config.mail_login}}</div>
-        </div>
-        <div class="row">
-          <div class="col-xs-6 col-sm-3">{{_('From Email')}}</div>
-          <div class="col-xs-6 col-sm-3">{{config.mail_from}}</div>
-        </div>
-      </div>
-      {% else %}
-      <div class="col-xs-12 col-sm-12">
-        <div class="row">
-          <div class="col-xs-6 col-sm-3">{{_('Email Service')}}</div>
-          <div class="col-xs-6 col-sm-3">{{_('Gmail via Oauth2')}}</div>
-        </div>
-        <div class="row">
-          <div class="col-xs-6 col-sm-3">{{_('From Email')}}</div>
-          <div class="col-xs-6 col-sm-3">{{config.mail_gmail_token['email']}}</div>
-        </div>
-      </div>
+    {% else %}
+    <div class="adm-empty">
+      <span class="adm-ico"><i class="fas fa-users"></i></span>
+      <strong>{{ ns.users }} {{ _('Users') }}</strong>
+      {% if not simple %}
+      <p style="margin:0 0 14px;">{{ _('Use the user table to search, filter and edit accounts in bulk.') }}</p>
+      <a class="btn btn-default btn-sm" href="{{url_for('admin.edit_user_table')}}">{{_('Edit Users')}}</a>
       {% endif %}
-      {% endif %}
-      <a class="btn btn-default emailconfig" id="admin_edit_email"
-        href="{{url_for('admin.edit_mailsettings')}}">{{_('Edit Email Server Settings')}}</a>
     </div>
-  </div>
+    {% endif %}
+  </section>
 
-  <div class="row">
-    <div class="col">
-      <h2 style="margin: 1rem;">{{_('Configuration')}}</h2>
-      <div class="col-xs-12 col-sm-6">
-        <div class="row">
-          <div class="col-xs-6 col-sm-6">{{_('Calibre Database Directory')}}</div>
-          <div class="col-xs-6 col-sm-6">{{config.config_calibre_dir}}</div>
-        </div>
-        <div class="row">
-          <div class="col-xs-6 col-sm-6">{{_('Log Level')}}</div>
-          <div class="col-xs-6 col-sm-6">{{config.get_log_level()}}</div>
-        </div>
-        <div class="row">
-          <div class="col-xs-6 col-sm-6">{{_('Port')}}</div>
-          <div class="col-xs-6 col-sm-6">{{config.config_port}}</div>
-        </div>
-        {% if kobo_support and config.config_port != config.config_external_port %}
-        <div class="row">
-          <div class="col-xs-6 col-sm-6">{{_('External Port')}}</div>
-          <div class="col-xs-6 col-sm-6">{{config.config_external_port}}</div>
-        </div>
-        {% endif %}
-      </div>
-      <div class="col-xs-12 col-sm-6">
-        <div class="row">
-          <div class="col-xs-6 col-sm-7">{{_('Books per Page')}}</div>
-          <div class="col-xs-6 col-sm-5">{{config.config_books_per_page}}</div>
-        </div>
-        <div class="row">
-          <div class="col-xs-6 col-sm-7">{{_('Uploads')}}</div>
-          <div class="col-xs-6 col-sm-5">{{ display_bool_setting(config.config_uploading) }}</div>
-        </div>
-        <div class="row">
-          <div class="col-xs-6 col-sm-7">{{_('Anonymous Browsing')}}</div>
-          <div class="col-xs-6 col-sm-5">{{ display_bool_setting(config.config_anonbrowse) }}</div>
-        </div>
-        <div class="row">
-          <div class="col-xs-6 col-sm-7">{{_('Public Registration')}}</div>
-          <div class="col-xs-6 col-sm-5">{{ display_bool_setting(config.config_public_reg) }}</div>
-        </div>
-        <div class="row">
-          <div class="col-xs-6 col-sm-7">{{_('Magic Link Remote Login')}}</div>
-          <div class="col-xs-6 col-sm-5">{{ display_bool_setting(config.config_remote_login) }}</div>
-        </div>
-        <div class="row">
-          <div class="col-xs-6 col-sm-7">{{_('Reverse Proxy Login')}}</div>
-          <div class="col-xs-6 col-sm-5">{{ display_bool_setting(config.config_allow_reverse_proxy_header_login) }}
+  <!-- ============ Left column ============ -->
+  <div class="adm-span-7 adm-stack">
+
+    <!-- Configuration -->
+    <section class="adm-card">
+      <div class="adm-card-head">
+        <div class="adm-card-head-l">
+          <span class="adm-ico violet"><i class="fas fa-sliders"></i></span>
+          <div>
+            <h2 class="adm-card-title">{{_('Configuration')}}</h2>
+            <p class="adm-card-sub">{{ _('Server, library and access settings') }}</p>
           </div>
         </div>
-        {% if config.config_allow_reverse_proxy_header_login %}
-        <div class="row">
-          <div class="col-xs-6 col-sm-7">{{_('Reverse Proxy Header Name')}}</div>
-          <div class="col-xs-6 col-sm-5">{{ config.config_reverse_proxy_login_header_name }}</div>
+      </div>
+      <div class="adm-card-body">
+        <div class="adm-kv-cols">
+          <ul class="adm-kv">
+            <li><span class="k">{{_('GetMyEBook Database Directory')}}</span><span class="v"><code>{{config.config_calibre_dir}}</code></span></li>
+            <li><span class="k">{{_('Log Level')}}</span><span class="v">{{config.get_log_level()}}</span></li>
+            <li><span class="k">{{_('Port')}}</span><span class="v">{{config.config_port}}</span></li>
+            {% if kobo_support and config.config_port != config.config_external_port %}
+            <li><span class="k">{{_('External Port')}}</span><span class="v">{{config.config_external_port}}</span></li>
+            {% endif %}
+            <li><span class="k">{{_('Books per Page')}}</span><span class="v">{{config.config_books_per_page}}</span></li>
+          </ul>
+          <ul class="adm-kv">
+            <li><span class="k">{{_('Uploads')}}</span><span class="v">{{ display_bool_setting(config.config_uploading) }}</span></li>
+            <li><span class="k">{{_('Anonymous Browsing')}}</span><span class="v">{{ display_bool_setting(config.config_anonbrowse) }}</span></li>
+            <li><span class="k">{{_('Public Registration')}}</span><span class="v">{{ display_bool_setting(config.config_public_reg) }}</span></li>
+            <li><span class="k">{{_('Magic Link Remote Login')}}</span><span class="v">{{ display_bool_setting(config.config_remote_login) }}</span></li>
+            <li><span class="k">{{_('Reverse Proxy Login')}}</span><span class="v">{{ display_bool_setting(config.config_allow_reverse_proxy_header_login) }}</span></li>
+            {% if config.config_allow_reverse_proxy_header_login %}
+            <li><span class="k">{{_('Reverse Proxy Header Name')}}</span><span class="v">{{ config.config_reverse_proxy_login_header_name }}</span></li>
+            {% endif %}
+          </ul>
         </div>
+      </div>
+      <div class="adm-card-foot">
+        <a class="btn btn-default btn-sm" id="db_config" href="{{url_for('admin.db_configuration')}}"><i class="fas fa-database"></i> {{_('Edit Calibre Database Configuration')}}</a>
+        <a class="btn btn-default btn-sm" id="basic_config" href="{{url_for('admin.configuration')}}"><i class="fas fa-gear"></i> {{_('Edit Basic Configuration')}}</a>
+        <a class="btn btn-default btn-sm" id="view_config" href="{{url_for('admin.view_configuration')}}"><i class="fas fa-palette"></i> {{_('Edit UI Configuration')}}</a>
+      </div>
+    </section>
+
+    <!-- Email -->
+    <section class="adm-card">
+      <div class="adm-card-head">
+        <div class="adm-card-head-l">
+          <span class="adm-ico sky"><i class="fas fa-envelope"></i></span>
+          <div>
+            <h2 class="adm-card-title">{{_('Email Server Settings')}}</h2>
+            <p class="adm-card-sub">{{ _('Used for eReader delivery and account emails') }}</p>
+          </div>
+        </div>
+        {% if config.get_mail_server_configured() %}
+        <span class="adm-pill on">{{ _('Configured') }}</span>
+        {% else %}
+        <span class="adm-pill warn">{{ _('Not configured') }}</span>
         {% endif %}
       </div>
-      <a class="btn btn-default" id="db_config" href="{{url_for('admin.db_configuration')}}">{{_('Edit Calibre Database
-        Configuration')}}</a>
-      <a class="btn btn-default" id="basic_config" href="{{url_for('admin.configuration')}}">{{_('Edit Basic
-        Configuration')}}</a>
-      <a class="btn btn-default" id="view_config" href="{{url_for('admin.view_configuration')}}">{{_('Edit UI
-        Configuration')}}</a>
-    </div>
-  </div>
-  {% if feature_support['scheduler'] %}
-  <div class="row">
-    <div class="col">
-      <h2 style="margin: 1rem;">{{_('Scheduled Tasks')}}</h2>
-      <div class="col-xs-12 col-sm-12 scheduled_tasks_details">
-        <div class="row">
-          <div class="col-xs-6 col-sm-3">{{_('Start Time')}}</div>
-          <div class="col-xs-6 col-sm-3">{{schedule_time}}</div>
-        </div>
-        <div class="row">
-          <div class="col-xs-6 col-sm-3">{{_('Maximum Duration')}}</div>
-          <div class="col-xs-6 col-sm-3">{{schedule_duration}}</div>
-        </div>
-        <div class="row">
-          <div class="col-xs-6 col-sm-3">{{_('Generate Thumbnails')}}</div>
-          <div class="col-xs-6 col-sm-3">{{ display_bool_setting(config.schedule_generate_book_covers) }}</div>
-        </div>
-        <!--div class="row">
-            <div class="col-xs-6 col-sm-3">{{_('Generate series cover thumbnails')}}</div>
-            <div class="col-xs-6 col-sm-3">{{ display_bool_setting(config.schedule_generate_series_covers) }}</div>
-          </div-->
-        <div class="row">
-          <div class="col-xs-6 col-sm-3">{{_('Reconnect Calibre Database')}}</div>
-          <div class="col-xs-6 col-sm-3">{{ display_bool_setting(config.schedule_reconnect) }}</div>
-        </div>
-        <div class="row">
-          <div class="col-xs-6 col-sm-3">{{_('Generate Metadata Backup Files')}}</div>
-          <div class="col-xs-6 col-sm-3">{{ display_bool_setting(config.schedule_metadata_backup) }}</div>
-        </div>
-
+      <div class="adm-card-body">
+        {% if config.get_mail_server_configured() %}
+        {% if config.mail_server_type == 0 %}
+        <ul class="adm-kv">
+          <li><span class="k">{{_('SMTP Hostname')}}</span><span class="v">{{config.mail_server}}</span></li>
+          <li><span class="k">{{_('SMTP Port')}}</span><span class="v">{{config.mail_port}}</span></li>
+          <li><span class="k">{{_('Encryption')}}</span><span class="v">{{ display_bool_setting(config.mail_use_ssl) }}</span></li>
+          <li><span class="k">{{_('SMTP Login')}}</span><span class="v">{{config.mail_login}}</span></li>
+          <li><span class="k">{{_('From Email')}}</span><span class="v">{{config.mail_from}}</span></li>
+        </ul>
+        {% else %}
+        <ul class="adm-kv">
+          <li><span class="k">{{_('Email Service')}}</span><span class="v">{{_('Gmail via Oauth2')}}</span></li>
+          <li><span class="k">{{_('From Email')}}</span><span class="v">{{config.mail_gmail_token['email']}}</span></li>
+        </ul>
+        {% endif %}
+        {% else %}
+        <p style="margin:0;color:var(--adm-text-3);">{{ _('No email server has been configured yet. Sending books to eReaders and password resets will not work until it is set up.') }}</p>
+        {% endif %}
       </div>
-      <a class="btn btn-default scheduledtasks" id="admin_edit_scheduled_tasks"
-        href="{{url_for('admin.edit_scheduledtasks')}}">{{_('Edit Scheduled Tasks Settings')}}</a>
-      {% if config.schedule_generate_book_covers %}
-      <a class="btn btn-default" id="admin_refresh_cover_cache">{{_('Refresh Thumbnail Cache')}}</a>
-      {% endif %}
-    </div>
-  </div>
-  {% endif %}
-  <div class="row form-group">
-    <h2 style="margin: 1rem;">Disscussion Forum</h2>
-    <a class="btn btn-default" href="{{url_for('admin.forum_panel')}}">Forum Management</a>
-  </div>
-  <div class="row form-group">
-    <a class="btn btn-default" href="{{url_for('admin.comments_panel')}}">Comments Management</a>
-  </div>
+      <div class="adm-card-foot">
+        <a class="btn btn-default btn-sm emailconfig" id="admin_edit_email" href="{{url_for('admin.edit_mailsettings')}}"><i class="fas fa-pen"></i> {{_('Edit Email Server Settings')}}</a>
+      </div>
+    </section>
 
-  <div class="row form-group">
-    <h2 style="margin: 1rem;">☁️ Cloud Storage</h2>
-    <a class="btn btn-default" href="{{url_for('aws_s3.aws_s3_page')}}">
-      <i class="fas fa-database"></i> AWS S3 Configuration
-    </a>
-  </div>
-  <div class="row form-group">
-    <h2 style="margin: 1rem;">{{_('Administration')}}</h2>
-    <a class="btn btn-default" id="debug" href="{{url_for('admin.download_debug')}}">{{_('Download Debug Package')}}</a>
-    <a class="btn btn-default" id="logfile" href="{{url_for('admin.view_logfile')}}">{{_('View Logs')}}</a>
-  </div>
-  <div class="row form-group">
-    <div class="btn btn-default" id="restart_database" data-toggle="modal" data-target="#StatusDialog">{{_('Reconnect
-      Calibre Database')}}</div>
-  </div>
-  <div class="row form-group">
-    <div class="btn btn-default" id="admin_restart" data-toggle="modal" data-target="#RestartDialog">{{_('Restart')}}
-    </div>
-    <div class="btn btn-default" id="admin_stop" data-toggle="modal" data-target="#ShutdownDialog">{{_('Shutdown')}}
-    </div>
-  </div>
-  {% if config.schedule_metadata_backup %}
-  <div class="row form-group">
-    <div class="btn btn-default" id="metadata_backup" data-toggle="modal" data-target="#StatusDialog">{{_('Queue all
-      books for metadata backup')}}</div>
-  </div>
-  {% endif %}
-  <div class="row">
-    <div class="col">
-      <h2 style="margin: 1rem;">{{_('Version Information')}}</h2>
-      <table class="table table-striped" id="update_table">
-        <thead>
-          <tr>
-            <th class="col-xs-3">{{_('Version')}}</th>
-            <th class="col-xl-8">{{_('Details')}}</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr id="current_version">
-            <td>{{commit}} </td>
-            <td><i>{{_('Current Version')}}</i></td>
-          </tr>
-        </tbody>
-      </table>
+    {% if feature_support['scheduler'] %}
+    <!-- Scheduled tasks -->
+    <section class="adm-card">
+      <div class="adm-card-head">
+        <div class="adm-card-head-l">
+          <span class="adm-ico amber"><i class="fas fa-clock"></i></span>
+          <div>
+            <h2 class="adm-card-title">{{_('Scheduled Tasks')}}</h2>
+            <p class="adm-card-sub">{{ _('Background maintenance window') }}</p>
+          </div>
+        </div>
+      </div>
+      <div class="adm-card-body scheduled_tasks_details">
+        <ul class="adm-kv">
+          <li><span class="k">{{_('Start Time')}}</span><span class="v">{{schedule_time}}</span></li>
+          <li><span class="k">{{_('Maximum Duration')}}</span><span class="v">{{schedule_duration}}</span></li>
+          <li><span class="k">{{_('Generate Thumbnails')}}</span><span class="v">{{ display_bool_setting(config.schedule_generate_book_covers) }}</span></li>
+          <li><span class="k">{{_('Reconnect Calibre Database')}}</span><span class="v">{{ display_bool_setting(config.schedule_reconnect) }}</span></li>
+          <li><span class="k">{{_('Generate Metadata Backup Files')}}</span><span class="v">{{ display_bool_setting(config.schedule_metadata_backup) }}</span></li>
+        </ul>
+      </div>
+      <div class="adm-card-foot">
+        <a class="btn btn-default btn-sm scheduledtasks" id="admin_edit_scheduled_tasks" href="{{url_for('admin.edit_scheduledtasks')}}"><i class="fas fa-pen"></i> {{_('Edit Scheduled Tasks Settings')}}</a>
+        {% if config.schedule_generate_book_covers %}
+        <a class="btn btn-default btn-sm" id="admin_refresh_cover_cache"><i class="fas fa-images"></i> {{_('Refresh Thumbnail Cache')}}</a>
+        {% endif %}
+      </div>
+    </section>
+    {% endif %}
+
+    <!-- Version -->
+    <section class="adm-card">
+      <div class="adm-card-head">
+        <div class="adm-card-head-l">
+          <span class="adm-ico green"><i class="fas fa-code-branch"></i></span>
+          <div>
+            <h2 class="adm-card-title">{{_('Version Information')}}</h2>
+            <p class="adm-card-sub">{{ _('Installed build and available updates') }}</p>
+          </div>
+        </div>
+      </div>
+      <div class="adm-table-wrap">
+        <table class="table table-striped" id="update_table">
+          <thead>
+            <tr>
+              <th class="col-xs-3">{{_('Version')}}</th>
+              <th class="col-xl-8">{{_('Details')}}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr id="current_version">
+              <td><strong>{{commit}}</strong></td>
+              <td><span class="adm-pill on">{{_('Current Version')}}</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       {% if feature_support['updater'] %}
-      <div class="hidden" id="update_error"> <span>{{update_error}}</span></div>
-      <div class="btn btn-primary" id="check_for_update">{{_('Check for Update')}}</div>
-      <div class="btn btn-primary hidden" id="perform_update" data-toggle="modal" data-target="#StatusDialog">
-        {{_('Perform Update')}}</div>
+      <div class="adm-card-foot">
+        <div class="hidden" id="update_error"> <span>{{update_error}}</span></div>
+        <div class="btn btn-primary btn-sm" id="check_for_update"><i class="fas fa-rotate"></i> {{_('Check for Update')}}</div>
+        <div class="btn btn-primary btn-sm hidden" id="perform_update" data-toggle="modal" data-target="#StatusDialog">
+          <i class="fas fa-download"></i> {{_('Perform Update')}}</div>
+      </div>
       {% endif %}
-    </div>
+    </section>
+  </div>
+
+  <!-- ============ Right column ============ -->
+  <div class="adm-span-5 adm-stack">
+
+    <!-- Storage -->
+    <section class="adm-card">
+      <div class="adm-card-head">
+        <div class="adm-card-head-l">
+          <span class="adm-ico coral"><i class="fab fa-aws"></i></span>
+          <div>
+            <h2 class="adm-card-title">{{ _('Cloud Storage') }}</h2>
+            <p class="adm-card-sub">{{ _('Amazon S3 or the local library folder') }}</p>
+          </div>
+        </div>
+      </div>
+      <div class="adm-card-body">
+        <div class="adm-tiles">
+          <a class="adm-tile" href="{{url_for('aws_s3.aws_s3_page')}}">
+            <span class="adm-ico coral"><i class="fas fa-database"></i></span>
+            <span class="adm-tile-text"><strong>{{ _('AWS S3 Configuration') }}</strong><small>{{ _('Credentials, bucket, storage switch and sync') }}</small></span>
+            <i class="fas fa-chevron-right chev"></i>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Community -->
+    <section class="adm-card">
+      <div class="adm-card-head">
+        <div class="adm-card-head-l">
+          <span class="adm-ico"><i class="fas fa-comments"></i></span>
+          <div>
+            <h2 class="adm-card-title">{{ _('Discussion Forum') }}</h2>
+            <p class="adm-card-sub">{{ _('Moderate community content') }}</p>
+          </div>
+        </div>
+      </div>
+      <div class="adm-card-body">
+        <div class="adm-tiles">
+          <a class="adm-tile" href="{{url_for('admin.forum_panel')}}">
+            <span class="adm-ico"><i class="fas fa-comments"></i></span>
+            <span class="adm-tile-text"><strong>{{ _('Forum Management') }}</strong><small>{{ _('Edit or remove forum threads') }}</small></span>
+            <i class="fas fa-chevron-right chev"></i>
+          </a>
+          <a class="adm-tile" href="{{url_for('admin.comments_panel')}}">
+            <span class="adm-ico sky"><i class="fas fa-comment-dots"></i></span>
+            <span class="adm-tile-text"><strong>{{ _('Comments Management') }}</strong><small>{{ _('Filter, edit and delete book comments') }}</small></span>
+            <i class="fas fa-chevron-right chev"></i>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Administration -->
+    <section class="adm-card">
+      <div class="adm-card-head">
+        <div class="adm-card-head-l">
+          <span class="adm-ico violet"><i class="fas fa-screwdriver-wrench"></i></span>
+          <div>
+            <h2 class="adm-card-title">{{_('Administration')}}</h2>
+            <p class="adm-card-sub">{{ _('Diagnostics and maintenance') }}</p>
+          </div>
+        </div>
+      </div>
+      <div class="adm-card-body">
+        <div class="adm-tiles">
+          <a class="adm-tile" id="logfile" href="{{url_for('admin.view_logfile')}}">
+            <span class="adm-ico"><i class="fas fa-file-lines"></i></span>
+            <span class="adm-tile-text"><strong>{{_('View Logs')}}</strong><small>{{ _('Application and access logs') }}</small></span>
+            <i class="fas fa-chevron-right chev"></i>
+          </a>
+          <a class="adm-tile" id="debug" href="{{url_for('admin.download_debug')}}" download>
+            <span class="adm-ico"><i class="fas fa-bug"></i></span>
+            <span class="adm-tile-text"><strong>{{_('Download Debug Package')}}</strong><small>{{ _('Zip of logs and settings for support') }}</small></span>
+            <i class="fas fa-download chev"></i>
+          </a>
+          <div class="adm-tile" id="restart_database" data-toggle="modal" data-target="#StatusDialog" role="button" tabindex="0">
+            <span class="adm-ico green"><i class="fas fa-plug-circle-bolt"></i></span>
+            <span class="adm-tile-text"><strong>{{_('Reconnect Calibre Database')}}</strong><small>{{ _('Reload the library database connection') }}</small></span>
+            <i class="fas fa-chevron-right chev"></i>
+          </div>
+          {% if config.schedule_metadata_backup %}
+          <div class="adm-tile" id="metadata_backup" data-toggle="modal" data-target="#StatusDialog" role="button" tabindex="0">
+            <span class="adm-ico amber"><i class="fas fa-box-archive"></i></span>
+            <span class="adm-tile-text"><strong>{{_('Queue all books for metadata backup')}}</strong><small>{{ _('Runs during the next scheduled window') }}</small></span>
+            <i class="fas fa-chevron-right chev"></i>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </section>
+
+    <!-- Danger zone -->
+    <section class="adm-card" style="border-color: rgba(220,38,38,.25);">
+      <div class="adm-card-head">
+        <div class="adm-card-head-l">
+          <span class="adm-ico red"><i class="fas fa-power-off"></i></span>
+          <div>
+            <h2 class="adm-card-title">{{ _('Server') }}</h2>
+            <p class="adm-card-sub">{{ _('These actions interrupt every connected user') }}</p>
+          </div>
+        </div>
+      </div>
+      <div class="adm-card-body">
+        <div class="adm-tiles two">
+          <div class="adm-tile danger" id="admin_restart" data-toggle="modal" data-target="#RestartDialog" role="button" tabindex="0">
+            <span class="adm-ico"><i class="fas fa-rotate-right"></i></span>
+            <span class="adm-tile-text"><strong>{{_('Restart')}}</strong></span>
+          </div>
+          <div class="adm-tile danger" id="admin_stop" data-toggle="modal" data-target="#ShutdownDialog" role="button" tabindex="0">
+            <span class="adm-ico"><i class="fas fa-power-off"></i></span>
+            <span class="adm-tile-text"><strong>{{_('Shutdown')}}</strong></span>
+          </div>
+        </div>
+      </div>
+    </section>
   </div>
 </div>
 
@@ -277,13 +420,14 @@
     <div class="modal-content">
       <div class="modal-header bg-info"></div>
       <div class="modal-body text-center">
+        <span class="adm-ico amber" style="width:52px;height:52px;font-size:20px;margin-bottom:12px;"><i class="fas fa-rotate-right"></i></span>
         <p>{{_('Are you sure you want to restart?')}}</p>
         <div id="spinner" class="spinner" style="display:none;">
           <img id="img-spinner" src="{{ url_for('static', filename='css/libs/images/loading-icon.gif') }}" />
         </div>
         <p></p>
-        <button type="button" class="btn btn-default" id="restart">{{_('OK')}}</button>
         <button type="button" class="btn btn-default" data-dismiss="modal">{{_('Cancel')}}</button>
+        <button type="button" class="btn btn-danger adm-solid" id="restart">{{_('OK')}}</button>
       </div>
     </div>
   </div>
@@ -295,9 +439,10 @@
       <div class="modal-header bg-info">
       </div>
       <div class="modal-body text-center">
+        <span class="adm-ico red" style="width:52px;height:52px;font-size:20px;margin-bottom:12px;"><i class="fas fa-power-off"></i></span>
         <p>{{_('Are you sure you want to shutdown?')}}</p>
-        <button type="button" class="btn btn-default" id="shutdown" data-dismiss="modal">{{_('OK')}}</button>
         <button type="button" class="btn btn-default" data-dismiss="modal">{{_('Cancel')}}</button>
+        <button type="button" class="btn btn-danger adm-solid" id="shutdown" data-dismiss="modal">{{_('OK')}}</button>
       </div>
     </div>
   </div>
@@ -316,7 +461,7 @@
         <p></p>
         <div id="DialogContent"></div>
         <p></p>
-        <button type="button" class="btn btn-default hidden" id="DialogFinished"
+        <button type="button" class="btn btn-primary hidden" id="DialogFinished"
           data-dismiss="modal">{{_('OK')}}</button>
       </div>
     </div>
@@ -325,4 +470,14 @@
 {% endblock %}
 {% block modal %}
 {{ change_confirm_modal() }}
+{% endblock %}
+{% block js %}
+<script>
+  /* Keyboard access for tile "buttons" that open modals (Enter / Space) */
+  document.querySelectorAll('.adm-tile[role="button"]').forEach(function (el) {
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); }
+    });
+  });
+</script>
 {% endblock %}
